@@ -24,19 +24,20 @@ def login(creds: LoginCredentials):
 
         if "token" in data:
             encoded_token = data["token"]["encoded"]
-
-            decoded = jwt.decode(
-                encoded_token,
-                options={"verify_signature": False}
-            )
-
-            device_id = decoded.get("bot") or decoded.get("sub")
+            unencoded = data["token"]["unencoded"]
+            
+            device_id = unencoded.get("bot")
+            mqtt_ws = unencoded.get("mqtt_ws")
+            mqtt_host = unencoded.get("mqtt")
 
             print("🔍 Device ID:", device_id)
+            print("🚀 MQTT Server:", mqtt_host, "| WS:", mqtt_ws)
 
             farmbot_manager.setup_mqtt(
                 encoded_token,
-                device_id
+                device_id,
+                mqtt_ws,
+                mqtt_host
             )
 
             return data
