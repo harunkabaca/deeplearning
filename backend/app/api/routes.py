@@ -68,3 +68,24 @@ def move_abs(req: MoveRequest):
 @router.get("/bot/position")
 def get_position():
     return farmbot_manager.bot_state
+
+
+@router.post("/control/stop")
+def stop_robot():
+    farmbot_manager.emergency_stop()
+    return {"status": "emergency_stop_triggered"}
+
+@router.post("/control/unlock")
+def unlock_robot():
+    farmbot_manager.emergency_unlock()
+    return {"status": "unlocked"}
+
+@router.post("/control/pin")
+def control_pin(pin: int, value: int):
+    farmbot_manager.toggle_pin(pin, value)
+    return {"status": "success", "pin": pin, "value": value}
+
+@router.post("/move/relative")
+def move_rel(x: float = 0, y: float = 0, z: float = 0):
+    farmbot_manager.move_relative(x, y, z)
+    return {"status": "moving_relative"}

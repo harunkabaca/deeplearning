@@ -2,6 +2,7 @@ import paho.mqtt.client as mqtt
 import json
 import ssl
 import urllib.parse
+import uuid
 
 class FarmBotService:
     def __init__(self):
@@ -71,10 +72,17 @@ class FarmBotService:
             print("❌ Robot bağlı değil")
             return
 
+        # FarmBot her RPC isteği için benzersiz bir ID bekler
+        rpc_uuid = str(uuid.uuid4())
+
         topic = f"bot/{self.device_id}/from_clients"
+        
         payload = {
             "kind": "rpc_request",
-            "args": {"label": "MOVE_ABSOLUTE"},
+            "args": {
+                "label": f"MOVE_TO_{x}_{y}",
+                "priority": 300  # Öncelik eklemek iyi olur
+            },
             "body": [{
                 "kind": "move_absolute",
                 "args": {
@@ -82,12 +90,78 @@ class FarmBotService:
                         "kind": "coordinate",
                         "args": {"x": x, "y": y, "z": z}
                     },
+                    "offset": { # Offset eklemek çoğu sürümde şarttır
+                        "kind": "coordinate", 
+                        "args": {"x": 0, "y": 0, "z": 0}
+                    },
                     "speed": speed
                 }
             }]
         }
-        self.client.publish(topic, json.dumps(payload))
-        print("📤 MOVE", x, y, z)
+        
+        # UUID'yi en dış katmana ekliyoruz
+        payload["args"]["uuid"] = rpc_uuid
 
+        self.client.publish(topic, json.dumps(payload))
+        print(f"📤 [UUID: {rpc_uuid[:8]}] MOVE {x}, {y}, {z}")
+
+
+
+    def emergency_stop(self):
+        """Robotu anında kilitler."""
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "E-STOP", "priority": 100, "uuid": str(uuid.uuid4())},
+            "body": [{"kind": "emergency_lock", "args": {}}]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print("🚨 ACİL DURUM: Robot kilitlendi!")
+    
+    def emergency_unlock(self):
+        """E-Stop kilidini açar (Robotun tekrar hareket etmesi için şart)."""
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "UNLOCK", "uuid": str(uuid.uuid4())},
+            "body": [{"kind": "emergency_unlock", "args": {}}]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print("🔓 Kilit açıldı, robot hazır.")
+    
+    def toggle_pin(self, pin_number: int, status: int):
+        """
+        Işık (8), Su (9) veya Vakum (10) gibi pinleri kontrol eder.
+        status: 1 (Açık), 0 (Kapalı)
+        """
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "WRITE_PIN", "uuid": str(uuid.uuid4())},
+            "body": [{
+                "kind": "write_pin",
+                "args": {
+                    "pin_number": pin_number,
+                    "pin_value": status,
+                    "pin_mode": 0 # 0: Digital, 1: Analog
+                }
+            }]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print(f"🔌 Pin {pin_number} durumu: {status}")
+    
+    def move_relative(self, x=0, y=0, z=0, speed=100):
+        """Mevcut konumun üzerine ekleyerek hareket eder (Jogging)."""
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "RELATIVE_MOVE", "uuid": str(uuid.uuid4())},
+            "body": [{
+                "kind": "move_relative",
+                "args": {
+                    "x": x, "y": y, "z": z, 
+                    "speed": speed,
+                    "offset": {"kind": "coordinate", "args": {"x": 0, "y": 0, "z": 0}}
+                }
+            }]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print(f"🏃 Jogging: {x}, {y}, {z}")
 
 farmbot_manager = FarmBotService()
