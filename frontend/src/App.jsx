@@ -10,13 +10,22 @@ function App() {
   const [status, setStatus] = useState('Sisteme giriş bekleniyor...');
   const [manualCoords, setManualCoords] = useState({ x: 0, y: 0, z: 0 });
   const [logs, setLogs] = useState(["[Sistem] Başlatılmaya hazır..."]);
-  
-  // --- YENİ: HAREKET ADIMI (STEP SIZE) STATE ---
   const [step, setStep] = useState(100);
 
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
     setLogs(prev => [`[${time}] ${msg}`, ...prev].slice(0, 50));
+  };
+
+  // --- YENİ: FIND HOME FONKSİYONU ---
+  const goHome = async () => {
+    try {
+      const homeCoords = { x: 1, y: 5, z: 0 };
+      await axios.post(`${API_BASE}/move/absolute`, homeCoords);
+      addLog(`🏠 Eve dönülüyor: (1, 5, 0)`);
+    } catch (err) {
+      addLog("HATA: Home konumuna gidilemedi.");
+    }
   };
 
   const handleLogin = async (e) => {
@@ -87,20 +96,18 @@ function App() {
               <h3 className="text-slate-400 font-black text-[10px] uppercase tracking-[0.3em] mb-8 text-center">3D Hareket Kontrolü</h3>
               
               <div className="flex justify-between items-center gap-6 mb-8">
-                {/* X-Y D-PAD */}
                 <div className="grid grid-cols-3 gap-3">
                   <div />
                   <button onClick={() => moveRelative(0, step, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">↑</button>
                   <div />
                   <button onClick={() => moveRelative(-step, 0, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">←</button>
-                  <button onClick={() => handleAbsoluteMove()} className="w-12 h-12 bg-cyan-600 text-white rounded-xl font-black text-[10px] shadow-md shadow-cyan-100">GO</button>
+                  <button onClick={handleAbsoluteMove} className="w-12 h-12 bg-cyan-600 text-white rounded-xl font-black text-[10px] shadow-md shadow-cyan-100">GO</button>
                   <button onClick={() => moveRelative(step, 0, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">→</button>
                   <div />
                   <button onClick={() => moveRelative(0, -step, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">↓</button>
                   <div />
                 </div>
 
-                {/* Z AXIS (Vertical Control) */}
                 <div className="flex flex-col gap-3 border-l border-slate-100 pl-6">
                   <button onClick={() => moveRelative(0, 0, step)} className="w-12 h-12 bg-slate-900 text-white hover:bg-emerald-500 rounded-xl transition-all font-bold shadow-md">Z↑</button>
                   <div className="w-12 h-12 flex items-center justify-center text-[10px] font-black text-slate-300 border-2 border-dashed border-slate-100 rounded-xl">AXIS</div>
@@ -108,8 +115,7 @@ function App() {
                 </div>
               </div>
 
-              {/* 📏 ADIM SEÇİCİ (STEP SIZE) */}
-              <div className="flex justify-between bg-slate-50 p-2 rounded-2xl">
+              <div className="flex justify-between bg-slate-50 p-2 rounded-2xl mb-4">
                 {[1, 10, 100, 500, 1000].map((s) => (
                   <button 
                     key={s}
@@ -120,6 +126,14 @@ function App() {
                   </button>
                 ))}
               </div>
+
+              {/* 🏠 FIND HOME BUTONU */}
+              <button 
+                onClick={goHome}
+                className="w-full py-4 bg-indigo-50 text-indigo-600 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all shadow-sm border border-indigo-100"
+              >
+                🏠 Find Home (1, 2, 0)
+              </button>
             </div>
           </div>
 
