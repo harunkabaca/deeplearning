@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import FarmBotVisualizer from './components/FarmBotVisualizer';
 
 const API_BASE = "http://127.0.0.1:8000";
 
@@ -17,12 +18,12 @@ function App() {
     setLogs(prev => [`[${time}] ${msg}`, ...prev].slice(0, 50));
   };
 
-  // --- YENİ: FIND HOME FONKSİYONU ---
   const goHome = async () => {
     try {
-      const homeCoords = { x: 1, y: 5, z: 0 };
+      const homeCoords = { x: 1, y: 2, z: 0 }; // İstediğin (1, 2, 0) koordinatı
       await axios.post(`${API_BASE}/move/absolute`, homeCoords);
-      addLog(`🏠 Eve dönülüyor: (1, 5, 0)`);
+      addLog(`🏠 Eve dönülüyor: (1, 2, 0)`);
+      setManualCoords(homeCoords); // Arayüzdeki koordinatları da güncelle
     } catch (err) {
       addLog("HATA: Home konumuna gidilemedi.");
     }
@@ -68,6 +69,7 @@ function App() {
   if (isLoggedIn) {
     return (
       <div className="min-h-screen bg-slate-50 p-6 font-sans">
+        {/* HEADER */}
         <header className="max-w-6xl mx-auto bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center mb-8">
           <h1 className="text-xl font-black text-emerald-600 italic">HARUN // FARMBOT CONTROL</h1>
           <button 
@@ -79,8 +81,8 @@ function App() {
         </header>
 
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* SOL SÜTUN: KONTROLLER */}
           <div className="flex flex-col gap-6">
-            {/* DONANIM SWITCHLERİ */}
             <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100">
               <h3 className="text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] mb-6">Donanım Switchleri</h3>
               <div className="grid grid-cols-2 gap-4">
@@ -91,10 +93,8 @@ function App() {
               </div>
             </div>
 
-            {/* 🕹️ 3D HAREKET KONTROL ÜNİTESİ */}
             <div className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100">
               <h3 className="text-slate-400 font-black text-[10px] uppercase tracking-[0.3em] mb-8 text-center">3D Hareket Kontrolü</h3>
-              
               <div className="flex justify-between items-center gap-6 mb-8">
                 <div className="grid grid-cols-3 gap-3">
                   <div />
@@ -107,41 +107,31 @@ function App() {
                   <button onClick={() => moveRelative(0, -step, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">↓</button>
                   <div />
                 </div>
-
                 <div className="flex flex-col gap-3 border-l border-slate-100 pl-6">
                   <button onClick={() => moveRelative(0, 0, step)} className="w-12 h-12 bg-slate-900 text-white hover:bg-emerald-500 rounded-xl transition-all font-bold shadow-md">Z↑</button>
                   <div className="w-12 h-12 flex items-center justify-center text-[10px] font-black text-slate-300 border-2 border-dashed border-slate-100 rounded-xl">AXIS</div>
                   <button onClick={() => moveRelative(0, 0, -step)} className="w-12 h-12 bg-slate-900 text-white hover:bg-emerald-500 rounded-xl transition-all font-bold shadow-md">Z↓</button>
                 </div>
               </div>
-
               <div className="flex justify-between bg-slate-50 p-2 rounded-2xl mb-4">
                 {[1, 10, 100, 500, 1000].map((s) => (
-                  <button 
-                    key={s}
-                    onClick={() => setStep(s)}
-                    className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${step === s ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}
-                  >
+                  <button key={s} onClick={() => setStep(s)} className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${step === s ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}>
                     {s}mm
                   </button>
                 ))}
               </div>
-
-              {/* 🏠 FIND HOME BUTONU */}
-              <button 
-                onClick={goHome}
-                className="w-full py-4 bg-indigo-50 text-indigo-600 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all shadow-sm border border-indigo-100"
-              >
+              <button onClick={goHome} className="w-full py-4 bg-indigo-50 text-indigo-600 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all shadow-sm border border-indigo-100">
                 🏠 Find Home (1, 2, 0)
               </button>
             </div>
           </div>
 
+          {/* SAĞ SÜTUN: VİSUALİZER VE LOGLAR */}
           <div className="lg:col-span-2 flex flex-col gap-6">
-            <div className="bg-slate-200 rounded-[40px] flex items-center justify-center border-4 border-white shadow-inner min-h-[300px] relative overflow-hidden group">
-               <p className="text-slate-400 italic font-medium tracking-widest uppercase text-[10px] font-black">Video Feed // AI System Standby</p>
-            </div>
+            {/* DİJİTAL İKİZ (DIGITAL TWIN) */}
+            <FarmBotVisualizer coords={manualCoords} /> 
 
+            {/* HASSAS KOORDİNAT GİRİŞİ */}
             <div className="bg-white p-8 rounded-[32px] border border-slate-100 shadow-sm">
               <h3 className="font-bold text-slate-800 mb-6 uppercase text-[10px] tracking-[0.2em]">Hassas Koordinat Girişi</h3>
               <div className="grid grid-cols-3 gap-4 mb-6">
@@ -160,6 +150,7 @@ function App() {
               <button onClick={handleAbsoluteMove} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xs hover:bg-black transition-all shadow-xl shadow-slate-200 uppercase tracking-widest">Hedefe Kilitlen</button>
             </div>
 
+            {/* LOG PANELİ */}
             <div className="bg-slate-900 p-6 rounded-[32px] text-emerald-400 font-mono text-[10px] h-[150px] overflow-y-auto shadow-inner border border-emerald-900/30">
               {logs.map((log, i) => <p key={i} className={i === 0 ? "text-white" : "text-emerald-500/50"}>{log}</p>)}
             </div>
@@ -169,6 +160,7 @@ function App() {
     );
   }
 
+  // LOGIN EKRANI
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 font-sans p-4">
       <div className="relative p-12 bg-white rounded-[48px] w-full max-w-md shadow-xl border border-slate-100 overflow-hidden">
