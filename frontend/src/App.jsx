@@ -12,6 +12,7 @@ function App() {
   const [manualCoords, setManualCoords] = useState({ x: 0, y: 0, z: 0 });
   const [logs, setLogs] = useState(["[Sistem] Başlatılmaya hazır..."]);
   const [step, setStep] = useState(100);
+  const [waterActive, setWaterActive] = useState(false);
 
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
@@ -20,10 +21,10 @@ function App() {
 
   const goHome = async () => {
     try {
-      const homeCoords = { x: 1, y: 2, z: 0 }; // İstediğin (1, 2, 0) koordinatı
+      const homeCoords = { x: 1, y: 2, z: 0 };
       await axios.post(`${API_BASE}/move/absolute`, homeCoords);
       addLog(`🏠 Eve dönülüyor: (1, 2, 0)`);
-      setManualCoords(homeCoords); // Arayüzdeki koordinatları da güncelle
+      setManualCoords(homeCoords);
     } catch (err) {
       addLog("HATA: Home konumuna gidilemedi.");
     }
@@ -49,21 +50,27 @@ function App() {
     try {
       await axios.post(`${API_BASE}/move/relative?x=${x}&y=${y}&z=${z}`);
       addLog(`Hareket Emri: X:${x} Y:${y} Z:${z}`);
-    } catch (err) { addLog("HATA: Hareket emri gönderilemedi."); }
+    } catch (err) {
+      addLog("HATA: Hareket emri gönderilemedi.");
+    }
   };
 
   const handleAbsoluteMove = async () => {
     try {
       await axios.post(`${API_BASE}/move/absolute`, manualCoords);
       addLog(`Hassas Git: X:${manualCoords.x} Y:${manualCoords.y} Z:${manualCoords.z}`);
-    } catch (err) { addLog("HATA: Koordinat hatası."); }
+    } catch (err) {
+      addLog("HATA: Koordinat hatası.");
+    }
   };
 
   const toggleDevice = async (pin, value, name) => {
     try {
       await axios.post(`${API_BASE}/control/pin?pin=${pin}&value=${value}`);
       addLog(`${name} ${value === 1 ? 'Açıldı' : 'Kapatıldı'}`);
-    } catch (err) { addLog(`HATA: ${name} kontrol edilemedi.`); }
+    } catch (err) {
+      addLog(`HATA: ${name} kontrol edilemedi.`);
+    }
   };
 
   if (isLoggedIn) {
@@ -72,7 +79,7 @@ function App() {
         {/* HEADER */}
         <header className="max-w-6xl mx-auto bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex justify-between items-center mb-8">
           <h1 className="text-xl font-black text-emerald-600 italic">HARUN // FARMBOT CONTROL</h1>
-          <button 
+          <button
             onClick={() => axios.post(`${API_BASE}/control/stop`)}
             className="bg-red-500 text-white px-6 py-2 rounded-full font-black text-xs hover:bg-red-700 animate-pulse shadow-lg shadow-red-100"
           >
@@ -81,18 +88,20 @@ function App() {
         </header>
 
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* SOL SÜTUN: KONTROLLER */}
+          {/* SOL SÜTUN */}
           <div className="flex flex-col gap-6">
+            {/* DONANIM SWİTCHLERİ */}
             <div className="bg-white p-8 rounded-[32px] shadow-sm border border-slate-100">
               <h3 className="text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] mb-6">Donanım Switchleri</h3>
               <div className="grid grid-cols-2 gap-4">
-                <button onClick={() => toggleDevice(9, 1, "Su")} className="p-4 bg-blue-50 text-blue-600 rounded-2xl font-bold text-xs hover:bg-blue-500 hover:text-white transition-all">Sulamayı Aç</button>
+                <button onClick={() => { toggleDevice(9, waterActive ? 0 : 1, "Su"); setWaterActive(!waterActive); }} className={`p-4 rounded-2xl font-bold text-xs transition-all ${waterActive ? 'bg-blue-500 text-white shadow-lg shadow-blue-200' : 'bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white'}`}>{waterActive ? 'Sulamayı Kapat' : 'Sulamayı Aç'}</button>
                 <button onClick={() => toggleDevice(7, 1, "Işık")} className="p-4 bg-yellow-50 text-yellow-600 rounded-2xl font-bold text-xs hover:bg-yellow-500 hover:text-white transition-all">Işıkları Yak</button>
                 <button onClick={() => toggleDevice(10, 1, "Vakum")} className="p-4 bg-purple-50 text-purple-600 rounded-2xl font-bold text-xs hover:bg-purple-500 hover:text-white transition-all">Vakumu Çalıştır</button>
                 <button onClick={() => axios.post(`${API_BASE}/control/unlock`)} className="p-4 bg-emerald-50 text-emerald-600 rounded-2xl font-bold text-xs hover:bg-emerald-500 hover:text-white transition-all">Kilidi Aç</button>
               </div>
             </div>
 
+            {/* HAREKET KONTROLÜ */}
             <div className="bg-white p-8 rounded-[40px] shadow-sm border border-slate-100">
               <h3 className="text-slate-400 font-black text-[10px] uppercase tracking-[0.3em] mb-8 text-center">3D Hareket Kontrolü</h3>
               <div className="flex justify-between items-center gap-6 mb-8">
@@ -114,9 +123,9 @@ function App() {
                 </div>
               </div>
               <div className="flex justify-between bg-slate-50 p-2 rounded-2xl mb-4">
-                {[1, 10, 100, 500, 1000].map((s) => (
-                  <button key={s} onClick={() => setStep(s)} className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${step === s ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}>
-                    {s}mm
+                {[1, 10, 100, 500, 1000].map((sv) => (
+                  <button key={sv} onClick={() => setStep(sv)} className={`px-3 py-2 rounded-xl text-[10px] font-black transition-all ${step === sv ? 'bg-white shadow-sm text-emerald-600' : 'text-slate-400 hover:text-slate-600'}`}>
+                    {sv}mm
                   </button>
                 ))}
               </div>
@@ -126,10 +135,12 @@ function App() {
             </div>
           </div>
 
-          {/* SAĞ SÜTUN: VİSUALİZER VE LOGLAR */}
+          {/* SAĞ SÜTUN */}
           <div className="lg:col-span-2 flex flex-col gap-6">
-            {/* DİJİTAL İKİZ (DIGITAL TWIN) */}
-            <FarmBotVisualizer coords={manualCoords} /> 
+            {/* DİJİTAL İKİZ */}
+            <div style={{ height: 600 }}>
+              <FarmBotVisualizer coords={manualCoords} waterActive={waterActive} />
+            </div>
 
             {/* HASSAS KOORDİNAT GİRİŞİ */}
             <div className="bg-white p-8 rounded-[32px] border border-slate-100 shadow-sm">
@@ -141,18 +152,22 @@ function App() {
                     <input
                       type="number"
                       value={manualCoords[axis]}
-                      onChange={(e) => setManualCoords({...manualCoords, [axis]: parseFloat(e.target.value) || 0})}
+                      onChange={(e) => setManualCoords({ ...manualCoords, [axis]: parseFloat(e.target.value) || 0 })}
                       className="bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/10 transition-all"
                     />
                   </div>
                 ))}
               </div>
-              <button onClick={handleAbsoluteMove} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xs hover:bg-black transition-all shadow-xl shadow-slate-200 uppercase tracking-widest">Hedefe Kilitlen</button>
+              <button onClick={handleAbsoluteMove} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xs hover:bg-black transition-all shadow-xl shadow-slate-200 uppercase tracking-widest">
+                Hedefe Kilitlen
+              </button>
             </div>
 
             {/* LOG PANELİ */}
             <div className="bg-slate-900 p-6 rounded-[32px] text-emerald-400 font-mono text-[10px] h-[150px] overflow-y-auto shadow-inner border border-emerald-900/30">
-              {logs.map((log, i) => <p key={i} className={i === 0 ? "text-white" : "text-emerald-500/50"}>{log}</p>)}
+              {logs.map((log, i) => (
+                <p key={i} className={i === 0 ? "text-white" : "text-emerald-500/50"}>{log}</p>
+              ))}
             </div>
           </div>
         </div>
@@ -172,7 +187,9 @@ function App() {
         <form onSubmit={handleLogin} className="flex flex-col gap-6">
           <input type="email" placeholder="E-Posta" className="w-full bg-slate-50 rounded-2xl p-4 border-none focus:ring-2 focus:ring-emerald-100 outline-none" onChange={(e) => setEmail(e.target.value)} required />
           <input type="password" placeholder="Şifre" className="w-full bg-slate-50 rounded-2xl p-4 border-none focus:ring-2 focus:ring-emerald-100 outline-none" onChange={(e) => setPassword(e.target.value)} required />
-          <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-black py-5 rounded-3xl uppercase text-xs tracking-widest shadow-lg shadow-emerald-100 active:scale-95 transition-all">Sistemi Başlat</button>
+          <button type="submit" className="w-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-black py-5 rounded-3xl uppercase text-xs tracking-widest shadow-lg shadow-emerald-100 active:scale-95 transition-all">
+            Sistemi Başlat
+          </button>
         </form>
       </div>
     </div>
