@@ -13,6 +13,9 @@ function App() {
   const [logs, setLogs] = useState(["[Sistem] Başlatılmaya hazır..."]);
   const [step, setStep] = useState(100);
   const [waterActive, setWaterActive] = useState(false);
+  
+  // SPAM KORUMASI İÇİN YENİ STATE
+  const [isMoving, setIsMoving] = useState(false);
 
   const addLog = (msg) => {
     const time = new Date().toLocaleTimeString();
@@ -20,6 +23,9 @@ function App() {
   };
 
   const goHome = async () => {
+    if (isMoving) return;
+    setIsMoving(true);
+    
     try {
       const homeCoords = { x: 1, y: 2, z: 0 };
       await axios.post(`${API_BASE}/move/absolute`, homeCoords);
@@ -27,6 +33,8 @@ function App() {
       setManualCoords(homeCoords);
     } catch (err) {
       addLog("HATA: Home konumuna gidilemedi.");
+    } finally {
+      setTimeout(() => setIsMoving(false), 1500); // 1.5 saniye kilitle
     }
   };
 
@@ -47,20 +55,30 @@ function App() {
   };
 
   const moveRelative = async (x = 0, y = 0, z = 0) => {
+    if (isMoving) return;
+    setIsMoving(true);
+    
     try {
       await axios.post(`${API_BASE}/move/relative?x=${x}&y=${y}&z=${z}`);
       addLog(`Hareket Emri: X:${x} Y:${y} Z:${z}`);
     } catch (err) {
       addLog("HATA: Hareket emri gönderilemedi.");
+    } finally {
+      setTimeout(() => setIsMoving(false), 1500); // 1.5 saniye kilitle
     }
   };
 
   const handleAbsoluteMove = async () => {
+    if (isMoving) return;
+    setIsMoving(true);
+    
     try {
       await axios.post(`${API_BASE}/move/absolute`, manualCoords);
       addLog(`Hassas Git: X:${manualCoords.x} Y:${manualCoords.y} Z:${manualCoords.z}`);
     } catch (err) {
       addLog("HATA: Koordinat hatası.");
+    } finally {
+      setTimeout(() => setIsMoving(false), 1500); // 1.5 saniye kilitle
     }
   };
 
@@ -107,19 +125,40 @@ function App() {
               <div className="flex justify-between items-center gap-6 mb-8">
                 <div className="grid grid-cols-3 gap-3">
                   <div />
-                  <button onClick={() => moveRelative(0, step, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">↑</button>
+                  <button 
+                    onClick={() => moveRelative(0, step, 0)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold text-lg shadow-sm ${isMoving ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-50 hover:bg-emerald-500 hover:text-white'}`}>↑</button>
                   <div />
-                  <button onClick={() => moveRelative(-step, 0, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">←</button>
-                  <button onClick={handleAbsoluteMove} className="w-12 h-12 bg-cyan-600 text-white rounded-xl font-black text-[10px] shadow-md shadow-cyan-100">GO</button>
-                  <button onClick={() => moveRelative(step, 0, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">→</button>
+                  <button 
+                    onClick={() => moveRelative(-step, 0, 0)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold text-lg shadow-sm ${isMoving ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-50 hover:bg-emerald-500 hover:text-white'}`}>←</button>
+                  <button 
+                    onClick={handleAbsoluteMove} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl font-black text-[10px] shadow-md transition-all ${isMoving ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-cyan-600 text-white shadow-cyan-100 hover:bg-cyan-500'}`}>GO</button>
+                  <button 
+                    onClick={() => moveRelative(step, 0, 0)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold text-lg shadow-sm ${isMoving ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-50 hover:bg-emerald-500 hover:text-white'}`}>→</button>
                   <div />
-                  <button onClick={() => moveRelative(0, -step, 0)} className="w-12 h-12 bg-slate-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all font-bold text-lg shadow-sm">↓</button>
+                  <button 
+                    onClick={() => moveRelative(0, -step, 0)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold text-lg shadow-sm ${isMoving ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-slate-50 hover:bg-emerald-500 hover:text-white'}`}>↓</button>
                   <div />
                 </div>
                 <div className="flex flex-col gap-3 border-l border-slate-100 pl-6">
-                  <button onClick={() => moveRelative(0, 0, step)} className="w-12 h-12 bg-slate-900 text-white hover:bg-emerald-500 rounded-xl transition-all font-bold shadow-md">Z↑</button>
+                  <button 
+                    onClick={() => moveRelative(0, 0, step)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold shadow-md ${isMoving ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-slate-900 text-white hover:bg-emerald-500'}`}>Z↑</button>
                   <div className="w-12 h-12 flex items-center justify-center text-[10px] font-black text-slate-300 border-2 border-dashed border-slate-100 rounded-xl">AXIS</div>
-                  <button onClick={() => moveRelative(0, 0, -step)} className="w-12 h-12 bg-slate-900 text-white hover:bg-emerald-500 rounded-xl transition-all font-bold shadow-md">Z↓</button>
+                  <button 
+                    onClick={() => moveRelative(0, 0, -step)} 
+                    disabled={isMoving}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold shadow-md ${isMoving ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-slate-900 text-white hover:bg-emerald-500'}`}>Z↓</button>
                 </div>
               </div>
               <div className="flex justify-between bg-slate-50 p-2 rounded-2xl mb-4">
@@ -129,7 +168,10 @@ function App() {
                   </button>
                 ))}
               </div>
-              <button onClick={goHome} className="w-full py-4 bg-indigo-50 text-indigo-600 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all shadow-sm border border-indigo-100">
+              <button 
+                onClick={goHome} 
+                disabled={isMoving}
+                className={`w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all shadow-sm border ${isMoving ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white border-indigo-100'}`}>
                 🏠 Find Home (1, 2, 0)
               </button>
             </div>
@@ -158,7 +200,10 @@ function App() {
                   </div>
                 ))}
               </div>
-              <button onClick={handleAbsoluteMove} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-xs hover:bg-black transition-all shadow-xl shadow-slate-200 uppercase tracking-widest">
+              <button 
+                onClick={handleAbsoluteMove} 
+                disabled={isMoving}
+                className={`w-full py-4 text-white rounded-2xl font-bold text-xs transition-all shadow-xl uppercase tracking-widest ${isMoving ? 'bg-slate-300 shadow-none cursor-not-allowed' : 'bg-slate-900 hover:bg-black shadow-slate-200'}`}>
                 Hedefe Kilitlen
               </button>
             </div>

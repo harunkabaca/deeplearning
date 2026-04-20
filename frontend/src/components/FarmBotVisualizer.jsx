@@ -376,6 +376,7 @@ function BotAssembly({ botX, botY, botZ, svgShapes, waterActive }) {
   const {
     botSizeX,
     botSizeY,
+    botSizeZ,
     columnLength,
     zAxisLength,
     beamLength,
