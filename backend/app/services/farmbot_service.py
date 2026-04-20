@@ -51,6 +51,7 @@ class FarmBotService:
             print("🚀 BAĞLANDI:", self.device_id)
             self.bot_state["status"] = "Bağlı"
             client.subscribe(f"bot/{self.device_id}/from_device")
+            client.subscribe(f"bot/{self.device_id}/status") # FarmBot durum güncellemeleri
         else:
             print("MQTT hata:", reason_code)
 
@@ -60,11 +61,25 @@ class FarmBotService:
     def _on_message(self, client, userdata, msg):
         try:
             payload = json.loads(msg.payload.decode())
-            if "location_data" in str(payload):
-                pos = payload.get("args", {}).get("location_data", {}).get("position", {})
-                if pos:
-                    self.bot_state.update(pos)
-        except:
+            topic = msg.topic
+            
+            if topic.endswith("/status"):
+                # Direkt state tree
+                if "location_data" in payload:
+                    pos = payload["location_data"].get("position", {})
+                    if pos:
+                        self.bot_state.update(pos)
+                if "informational_settings" in payload:
+                    if "locked" in payload["informational_settings"]:
+                        self.bot_state["locked"] = payload["informational_settings"]["locked"]
+            
+            elif topic.endswith("/from_device"):
+                # RPC response / logs
+                if "location_data" in str(payload):
+                    pos = payload.get("args", {}).get("location_data", {}).get("position", {})
+                    if pos:
+                        self.bot_state.update(pos)
+        except Exception as e:
             pass
 
     def move_absolute(self, x, y, z, speed=100):
