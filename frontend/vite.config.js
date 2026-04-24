@@ -15,4 +15,11 @@ export default defineConfig({
       protocolImports: true,
     }),
   ],
+  server: {
+    watch: {
+      usePolling: true,
+    },
+    host: true, // Docker içinden erişim için zorunlu
+    strictPort: true,
+  },
 })
