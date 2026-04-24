@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { X, Loader2, Plus, Calendar as CalendarIcon, Save } from 'lucide-react';
 
-export default function GenericResourceModal({ isOpen, onClose, title, endpoint, token, filterParam }) {
+export default function GenericResourceModal({ isOpen, onClose, title, endpoint, token, filterParam, t }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -40,7 +40,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     })
     .catch(err => {
       console.error(err);
-      setError("Veriler çekilirken FarmBot ile iletişimde hata oluştu.");
+      setError(`${t.error}: FarmBot API connection failed.`);
     })
     .finally(() => setLoading(false));
   }, [token, endpoint, filterParam]);
@@ -85,7 +85,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     if (!formData.start_time || !formData.executable_id) {
-       alert("Lütfen önce görev ve tarih seçiniz.");
+       alert(t.noData);
        return;
     }
     
@@ -107,7 +107,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
       fetchData(); // Listeyi yenile
     } catch (err) {
       console.error("Event creation failed", err);
-      alert("Görev oluşturulamadı. FarmBot'tan ret cevabı geldi.");
+      alert(t.error);
     } finally {
       setIsSubmitting(false);
     }
@@ -118,12 +118,12 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     
     if (endpoint === '/api/farm_events') {
       // Özel Farm Event Gösterimi
-      const startDate = new Date(item.start_time).toLocaleString('tr-TR');
+      const startDate = new Date(item.start_time).toLocaleString();
       return (
         <div key={item.id || index} className="bg-white p-5 rounded-[24px] border border-blue-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-blue-300 transition-all">
           <div className="flex items-center gap-2 border-b border-blue-50 pb-3">
              <CalendarIcon size={16} className="text-blue-500" />
-             <h4 className="font-black text-slate-800 tracking-wide text-sm truncate" title={item.executable_type}>{item.executable_type} Görevi</h4>
+             <h4 className="font-black text-slate-800 tracking-wide text-sm truncate" title={item.executable_type}>{item.executable_type === 'Sequence' ? t.sequences : t.regimens}</h4>
           </div>
           <div className="text-sm font-bold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 text-center">
             🕒 {startDate}
@@ -191,12 +191,12 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
           <div className="flex gap-4">
             {endpoint === '/api/farm_events' && !isAdding && (
               <button onClick={handleAddNew} className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-3xl transition-all shadow-md hover:shadow-lg">
-                <Plus size={20} /> Yeni Ekle
+                <Plus size={20} /> {t.addPlant}
               </button>
             )}
             {isAdding && (
                <button onClick={() => setIsAdding(false)} className="flex items-center justify-center gap-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-5 rounded-3xl transition-all">
-                İptal Et
+                {t.cancel}
                </button>
             )}
             <button onClick={onClose} className="p-4 bg-slate-50 hover:bg-red-50 hover:text-red-500 rounded-3xl transition-all text-slate-400 shadow-sm border border-slate-100">
@@ -210,7 +210,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
           {loading && !isSubmitting ? (
             <div className="h-full flex flex-col items-center justify-center text-emerald-600 gap-6">
               <Loader2 className="animate-spin" size={48} />
-              <p className="font-black text-sm tracking-widest uppercase">Veriler Eşitleniyor...</p>
+              <p className="font-black text-sm tracking-widest uppercase">{t.syncing}</p>
             </div>
           ) : error ? (
             <div className="h-full flex items-center justify-center">
@@ -224,7 +224,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
               <form onSubmit={handleFormSubmit} className="flex flex-col gap-6">
                  
                  <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Görev Türü (Type)</label>
+                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.type}</label>
                    <select 
                       className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
                       value={formData.executable_type} 
@@ -234,13 +234,13 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
                          setFormData({ ...formData, executable_type: type, executable_id: list.length > 0 ? list[0].id : '' });
                       }}
                     >
-                      <option value="Sequence">Sequence (Sıralı İşlem)</option>
-                      <option value="Regimen">Regimen (Uzun Süreli Plan)</option>
+                      <option value="Sequence">{t.sequences}</option>
+                      <option value="Regimen">{t.regimens}</option>
                    </select>
                  </div>
 
                  <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Çalıştırılacak Görevi Seçin</label>
+                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.events}</label>
                    <select 
                       className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
                       value={formData.executable_id} 
@@ -260,7 +260,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
                  </div>
 
                  <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">Başlangıç Zamanı (Start Time)</label>
+                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.started}</label>
                    <input 
                       type="datetime-local" 
                       className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-mono font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
@@ -272,7 +272,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
 
                  <button type="submit" disabled={isSubmitting} className="mt-4 bg-emerald-500 text-white font-black py-4 rounded-2xl hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50">
                     {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : <Save size={20} />}
-                    {isSubmitting ? 'KAYDEDİLİYOR...' : 'GÖREVİ KAYDET VE ZAMANLA'}
+                    {isSubmitting ? t.syncing.toUpperCase() : t.save}
                  </button>
 
               </form>
@@ -280,8 +280,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
           ) : data.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-slate-400">
               <div className="w-32 h-32 mb-6 border-4 border-dashed border-slate-200 rounded-full flex items-center justify-center text-slate-200 font-black text-6xl">∅</div>
-              <p className="font-bold text-lg text-slate-500">Kayıt Bulunamadı</p>
-              <p className="text-sm mt-2">Bu uç noktadan dönen herhangi bir veri yok.</p>
+              <p className="font-bold text-lg text-slate-500">{t.noData}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
