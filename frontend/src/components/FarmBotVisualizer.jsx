@@ -474,7 +474,7 @@ function AnimatedBot({ targetX, targetY, targetZ, svgShapes, waterActive }) {
   return <BotAssembly botX={pos.x} botY={pos.y} botZ={pos.z} svgShapes={svgShapes} waterActive={waterActive} />;
 }
 
-function FarmBotScene({ botX, botY, botZ, waterActive, token, onSelectPoint, refreshTrigger, showPlantSpread, showWeedSpread, selectedPoint, is2D }) {
+function FarmBotScene({ botX, botY, botZ, waterActive, token, onSelectPoint, refreshTrigger, showPlantSpread, showWeedSpread, selectedPoint, is2D, isDarkMode }) {
   const shapes = useSVGShapes();
   const grass = useGrassTexture();
   const soil = useSoilTexture();
@@ -565,7 +565,7 @@ export default function FarmBotVisualizer({ coords, waterActive = false, token, 
       <ErrorBoundary>
         <Canvas shadows={{ type: THREE.PCFShadowMap }} gl={{ antialias: true }}>
           <Suspense fallback={<LoadingFallback />}>
-            <FarmBotScene botX={bot.x} botY={bot.y} botZ={bot.z} waterActive={waterActive} token={token} onSelectPoint={setSelectedPoint} refreshTrigger={refreshTrigger} showPlantSpread={showPlantSpread} showWeedSpread={showWeedSpread} selectedPoint={selectedPoint} is2D={is2D} />
+            <FarmBotScene botX={bot.x} botY={bot.y} botZ={bot.z} waterActive={waterActive} token={token} onSelectPoint={setSelectedPoint} refreshTrigger={refreshTrigger} showPlantSpread={showPlantSpread} showWeedSpread={showWeedSpread} selectedPoint={selectedPoint} is2D={is2D} isDarkMode={isDarkMode} />
           </Suspense>
         </Canvas>
 
