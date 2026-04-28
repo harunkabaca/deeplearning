@@ -7,7 +7,8 @@ import {
   Sky,
   Extrude,
   Html,
-} from "@react-three/drei";
+} 
+from "@react-three/drei";
 import React, { Suspense, useState, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { DoubleSide, RepeatWrapping } from "three";
@@ -16,7 +17,7 @@ import axios from "axios";
 import PlantsPanel from './Panels/PlantsPanel';
 import WeedsPanel from './Panels/WeedsPanel';
 
-// 🔴 ERROR BOUNDARY EKLENTİSİ (SİYAH EKRANIN SEBEBİNİ GÖSTERİR)
+// ERROR BOUNDARY
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
