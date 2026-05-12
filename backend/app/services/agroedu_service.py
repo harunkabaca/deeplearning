@@ -4,7 +4,7 @@ import ssl
 import urllib.parse
 import uuid
 
-class FarmBotService:
+class AgroEduService:
     def __init__(self):
         self.client = None
         self.device_id = None
@@ -51,7 +51,7 @@ class FarmBotService:
             print("🚀 BAĞLANDI:", self.device_id)
             self.bot_state["status"] = "Bağlı"
             client.subscribe(f"bot/{self.device_id}/from_device")
-            client.subscribe(f"bot/{self.device_id}/status") # FarmBot durum güncellemeleri
+            client.subscribe(f"bot/{self.device_id}/status") # AgroEdu durum güncellemeleri
         else:
             print("MQTT hata:", reason_code)
 
@@ -87,7 +87,7 @@ class FarmBotService:
             print("❌ Robot bağlı değil")
             return
 
-        # FarmBot her RPC isteği için benzersiz bir ID bekler
+        # AgroEdu her RPC isteği için benzersiz bir ID bekler
         rpc_uuid = str(uuid.uuid4())
 
         topic = f"bot/{self.device_id}/from_clients"
@@ -95,8 +95,7 @@ class FarmBotService:
         payload = {
             "kind": "rpc_request",
             "args": {
-                "label": f"MOVE_TO_{x}_{y}",
-                "priority": 300  # Öncelik eklemek iyi olur
+                "label": f"MOVE_TO_{x}_{y}"
             },
             "body": [{
                 "kind": "move_absolute",
@@ -119,8 +118,6 @@ class FarmBotService:
 
         self.client.publish(topic, json.dumps(payload))
         print(f"📤 [UUID: {rpc_uuid[:8]}] MOVE {x}, {y}, {z}")
-
-
 
     def emergency_stop(self):
         """Robotu anında kilitler."""
@@ -179,4 +176,30 @@ class FarmBotService:
         self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
         print(f"🏃 Jogging: {x}, {y}, {z}")
 
-farmbot_manager = FarmBotService()
+    def home(self, axis="all", speed=100):
+        """Robotu bilinen sıfır noktasına (0,0,0) gönderir."""
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "GO_HOME", "uuid": str(uuid.uuid4())},
+            "body": [{
+                "kind": "home",
+                "args": {"axis": axis, "speed": speed}
+            }]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print(f"🏠 Eve gidiliyor: {axis}")
+
+    def find_home(self, axis="all", speed=100):
+        """Robotu fiziksel olarak kalibre eder (Homing)."""
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": "FIND_HOME", "uuid": str(uuid.uuid4())},
+            "body": [{
+                "kind": "find_home",
+                "args": {"axis": axis, "speed": speed}
+            }]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print(f"🔍 Sıfır noktası aranıyor (Kalibrasyon): {axis}")
+
+agroedu_manager = AgroEduService()

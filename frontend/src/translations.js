@@ -1,11 +1,11 @@
 export const translations = {
   tr: {
     // Giriş Ekranı
-    loginTitle: "FarmBot Kontrol Merkezi",
+    loginTitle: "AgroEdu Kontrol Merkezi",
     emailLabel: "E-Posta Adresi",
     passwordLabel: "Şifre",
     startSystem: "Sistemi Başlat",
-    loggingIn: "FarmBot bulut sunucusuna bağlanılıyor...",
+    loggingIn: "AgroEdu bulut sunucusuna bağlanılıyor...",
     loginError: "Giriş Başarısız! Lütfen bilgilerinizi kontrol edin. 🔴",
 
     // Menü ve Navigasyon (Hamburger)
@@ -66,6 +66,8 @@ export const translations = {
     // 3D Visualizer & Overlay
     loading3D: "3D MODEL YÜKLENİYOR...",
     goXY: "KOORDİNATA GİT (X, Y)",
+    go: "GİT",
+    zmm: "Z (mm)",
     started: "Ekim Tarihi",
     status: "Durum",
     age: "Yaş",
@@ -108,11 +110,11 @@ export const translations = {
     }
   },
   en: {
-    loginTitle: "FarmBot Control Center",
+    loginTitle: "AgroEdu Control Center",
     emailLabel: "Email Address",
     passwordLabel: "Password",
     startSystem: "Start System",
-    loggingIn: "Connecting to FarmBot Cloud...",
+    loggingIn: "Connecting to AgroEdu Cloud...",
     loginError: "Login Failed! Please check your credentials. 🔴",
 
     menu: "MAIN MENU",
@@ -168,6 +170,7 @@ export const translations = {
 
     loading3D: "LOADING 3D MODEL...",
     goXY: "GO TO (X, Y)",
+    go: "GO",
     started: "Planted At",
     status: "Status",
     age: "Age",
@@ -208,11 +211,11 @@ export const translations = {
     }
   },
   de: {
-    loginTitle: "FarmBot Kontrollzentrum",
+    loginTitle: "AgroEdu Kontrollzentrum",
     emailLabel: "E-Mail-Adresse",
     passwordLabel: "Passwort",
     startSystem: "System Starten",
-    loggingIn: "Verbindung zur FarmBot-Cloud...",
+    loggingIn: "Verbindung zur AgroEdu-Cloud...",
     loginError: "Anmeldung fehlgeschlagen! Bitte Daten prüfen. 🔴",
 
     menu: "HAUPTMENÜ",
@@ -268,6 +271,7 @@ export const translations = {
 
     loading3D: "LADE 3D-MODELL...",
     goXY: "GEHE ZU (X, Y)",
+    go: "GO",
     started: "Gepflanzt am",
     status: "Status",
     age: "Alter",

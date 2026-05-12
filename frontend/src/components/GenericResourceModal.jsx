@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { X, Loader2, Plus, Calendar as CalendarIcon, Save } from 'lucide-react';
+import { CLOUD_URL } from '../config';
 
 export default function GenericResourceModal({ isOpen, onClose, title, endpoint, token, filterParam, t }) {
   const [data, setData] = useState([]);
@@ -40,7 +41,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     })
     .catch(err => {
       console.error(err);
-      setError(`${t.error}: FarmBot API connection failed.`);
+      setError(`${t.error}: AgroEdu API connection failed.`);
     })
     .finally(() => setLoading(false));
   }, [token, endpoint, filterParam]);
@@ -67,8 +68,8 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     const initialTime = now.toISOString().slice(0, 16);
 
     Promise.all([
-      axios.get('https://my.farmbot.io/api/sequences', { headers: { Authorization: `Bearer ${token}` } }),
-      axios.get('https://my.farmbot.io/api/regimens', { headers: { Authorization: `Bearer ${token}` } })
+      axios.get(`${CLOUD_URL}/api/sequences`, { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get(`${CLOUD_URL}/api/regimens`, { headers: { Authorization: `Bearer ${token}` } })
     ]).then(([seqRes, regRes]) => {
       setExecutables({ sequences: seqRes.data, regimens: regRes.data });
       setFormData({
@@ -90,7 +91,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     }
     
     setIsSubmitting(true);
-    // API Expects start_time as UTC ISO 8601 string implicitly parsed by FarmBot
+    // API Expects start_time as UTC ISO 8601 string implicitly parsed by AgroEdu
     const payload = {
        start_time: new Date(formData.start_time).toISOString(),
        executable_id: Number(formData.executable_id),
@@ -100,7 +101,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     };
 
     try {
-      await axios.post(`https://my.farmbot.io/api/farm_events`, payload, {
+      await axios.post(`${CLOUD_URL}/api/farm_events`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setIsAdding(false);
@@ -184,7 +185,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
             <h2 className="text-2xl font-black text-emerald-800 tracking-tight">{isAdding ? 'Yeni Görev Planla' : title}</h2>
             <div className="flex items-center gap-2 mt-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <p className="text-[10px] text-slate-400 font-mono font-bold">GET https://my.farmbot.io{endpoint}</p>
+              <p className="text-[10px] text-slate-400 font-mono font-bold">GET {CLOUD_URL}{endpoint}</p>
             </div>
           </div>
           
