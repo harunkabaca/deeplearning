@@ -11,6 +11,11 @@ class AgroEduService:
         self.bot_state = {"x": 0, "y": 0, "z": 0, "status": "Çevrimdışı"}
 
     def setup_mqtt(self, token: str, raw_id: str, mqtt_ws: str = None, mqtt_host: str = None):
+        if self.client:
+            print("🧹 Eski MQTT bağlantısı temizleniyor...")
+            self.client.loop_stop()
+            self.client.disconnect()
+            
         self.device_id = str(raw_id) if str(raw_id).startswith("device_") else f"device_{raw_id}"
         client_id = f"fb_{self.device_id}"
 
@@ -74,13 +79,17 @@ class AgroEduService:
                         self.bot_state["locked"] = payload["informational_settings"]["locked"]
             
             elif topic.endswith("/from_device"):
-                # RPC response / logs
+                # Gelen her yanıtı loglayalım ki hatayı görelim
+                if "kind" in payload and payload["kind"] in ["rpc_ok", "rpc_error"]:
+                    print(f"🤖 ROBOT CEVABI: {payload['kind']} -> {payload.get('args', {})}")
+                
+                # Mevcut location loglaması
                 if "location_data" in str(payload):
                     pos = payload.get("args", {}).get("location_data", {}).get("position", {})
                     if pos:
                         self.bot_state.update(pos)
         except Exception as e:
-            pass
+            print(f"Mesaj işleme hatası: {e}")
 
     def move_absolute(self, x, y, z, speed=100):
         if not self.client or not self.client.is_connected():
@@ -168,8 +177,7 @@ class AgroEduService:
                 "kind": "move_relative",
                 "args": {
                     "x": x, "y": y, "z": z, 
-                    "speed": speed,
-                    "offset": {"kind": "coordinate", "args": {"x": 0, "y": 0, "z": 0}}
+                    "speed": speed
                 }
             }]
         }
@@ -201,5 +209,21 @@ class AgroEduService:
         }
         self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
         print(f"🔍 Sıfır noktası aranıyor (Kalibrasyon): {axis}")
+
+    def execute_sequence(self, sequence_id: int):
+        """Kayıtlı bir sekansı MQTT RPC üzerinden çalıştırır."""
+        if not self.client or not self.client.is_connected():
+            raise Exception("Robot bağlı değil")
+        rpc_uuid = str(uuid.uuid4())
+        payload = {
+            "kind": "rpc_request",
+            "args": {"label": f"EXECUTE_SEQ_{sequence_id}", "uuid": rpc_uuid},
+            "body": [{
+                "kind": "execute",
+                "args": {"sequence_id": sequence_id}
+            }]
+        }
+        self.client.publish(f"bot/{self.device_id}/from_clients", json.dumps(payload))
+        print(f"▶️ Sekans çalıştırıldı: ID={sequence_id} UUID={rpc_uuid[:8]}")
 
 agroedu_manager = AgroEduService()

@@ -98,3 +98,17 @@ def go_home(axis: str = 'all'):
 def find_home(axis: str = 'all'):
     agroedu_manager.find_home(axis)
     return {'status': 'find_home_started', 'axis': axis}
+
+@router.get('/test')
+def test_backend():
+    return {"status": "backend_is_running"}
+
+@router.post('/control/execute_sequence/{sequence_id}')
+def execute_sequence(sequence_id: int):
+    try:
+        print(f"🚀 Backend: Sekans çalıştırma isteği alındı: {sequence_id}")
+        agroedu_manager.execute_sequence(sequence_id)
+        return {'status': 'sequence_executed', 'sequence_id': sequence_id}
+    except Exception as e:
+        print(f"❌ Backend Hatası: {str(e)}")
+        raise HTTPException(500, str(e))

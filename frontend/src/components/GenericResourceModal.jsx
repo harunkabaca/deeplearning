@@ -1,295 +1,346 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { X, Loader2, Plus, Calendar as CalendarIcon, Save } from 'lucide-react';
-import { CLOUD_URL } from '../config';
+import { X, Loader2, Plus, Calendar as CalendarIcon, Save, Trash2, Play, Settings2 } from 'lucide-react';
+import { CLOUD_URL, API_BASE } from '../config';
+import SequenceEditor from './SequenceEditor';
+
+const PRESETS = [
+  {
+    name: 'Bitkiyi Sula', color: 'blue', emoji: '💧',
+    desc: 'Sulama pinini aç, 5 sn bekle, kapat.',
+    body: [
+      { kind: 'write_pin', args: { pin_number: 9, pin_value: 1, pin_mode: 0 }, body: [] },
+      { kind: 'wait',      args: { milliseconds: 5000 }, body: [] },
+      { kind: 'write_pin', args: { pin_number: 9, pin_value: 0, pin_mode: 0 }, body: [] },
+      { kind: 'send_message', args: { message: 'Sulama tamamlandı.', message_type: 'success' },
+        body: [{ kind: 'channel', args: { channel_name: 'toast' } }] },
+    ],
+  },
+  {
+    name: 'Eve Git', color: 'green', emoji: '🏠',
+    desc: 'Tüm eksenlerde sıfır noktasına dön.',
+    body: [
+      { kind: 'find_home',    args: { axis: 'all', speed: 50 }, body: [] },
+      { kind: 'send_message', args: { message: 'Robot eve döndü.', message_type: 'info' },
+        body: [{ kind: 'channel', args: { channel_name: 'toast' } }] },
+    ],
+  },
+  {
+    name: 'Konum Tara', color: 'purple', emoji: '📍',
+    desc: 'Belirtilen koordinata git ve bekle.',
+    body: [
+      { kind: 'move_absolute', args: { location: { kind: 'coordinate', args: { x: 0, y: 0, z: 0 } }, offset: { kind: 'coordinate', args: { x: 0, y: 0, z: 0 } }, speed: 100 }, body: [] },
+      { kind: 'wait',          args: { milliseconds: 2000 }, body: [] },
+      { kind: 'send_message',  args: { message: 'Konuma ulaşıldı.', message_type: 'success' },
+        body: [{ kind: 'channel', args: { channel_name: 'toast' } }] },
+    ],
+  },
+  {
+    name: 'Tamamını Sula', color: 'blue', emoji: '🌧️',
+    desc: 'Eve git, sula, tekrar eve dön.',
+    body: [
+      { kind: 'find_home',    args: { axis: 'all', speed: 50 }, body: [] },
+      { kind: 'move_absolute',args: { location: { kind: 'coordinate', args: { x: 100, y: 100, z: 0 } }, offset: { kind: 'coordinate', args: { x: 0, y: 0, z: 0 } }, speed: 100 }, body: [] },
+      { kind: 'write_pin',    args: { pin_number: 9, pin_value: 1, pin_mode: 0 }, body: [] },
+      { kind: 'wait',         args: { milliseconds: 3000 }, body: [] },
+      { kind: 'write_pin',    args: { pin_number: 9, pin_value: 0, pin_mode: 0 }, body: [] },
+      { kind: 'find_home',    args: { axis: 'all', speed: 50 }, body: [] },
+    ],
+  },
+  {
+    name: 'Işığı Aç', color: 'yellow', emoji: '💡',
+    desc: 'Işık pinini aç ve bildirim gönder.',
+    body: [
+      { kind: 'write_pin',    args: { pin_number: 8, pin_value: 1, pin_mode: 0 }, body: [] },
+      { kind: 'send_message', args: { message: 'Işık açıldı.', message_type: 'info' },
+        body: [{ kind: 'channel', args: { channel_name: 'toast' } }] },
+    ],
+  },
+  {
+    name: 'Vakum Aç', color: 'orange', emoji: '🌀',
+    desc: 'Vakum pinini aç ve 2 sn bekle.',
+    body: [
+      { kind: 'write_pin', args: { pin_number: 10, pin_value: 1, pin_mode: 0 }, body: [] },
+      { kind: 'wait',      args: { milliseconds: 2000 }, body: [] },
+    ],
+  },
+  {
+    name: 'Kalibrasyon', color: 'red', emoji: '🔧',
+    desc: 'Tüm eksenleri sıfırla ve kalibre et.',
+    body: [
+      { kind: 'find_home',    args: { axis: 'x', speed: 50 }, body: [] },
+      { kind: 'find_home',    args: { axis: 'y', speed: 50 }, body: [] },
+      { kind: 'find_home',    args: { axis: 'z', speed: 50 }, body: [] },
+      { kind: 'send_message', args: { message: 'Kalibrasyon tamamlandı.', message_type: 'success' },
+        body: [{ kind: 'channel', args: { channel_name: 'toast' } }] },
+    ],
+  },
+  {
+    name: 'Boş Başla', color: 'gray', emoji: '➕',
+    desc: 'Sıfırdan kendi komutunu oluştur.',
+    body: [],
+  },
+];
 
 export default function GenericResourceModal({ isOpen, onClose, title, endpoint, token, filterParam, t }) {
-  const [data, setData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Yeni Event Ekleme State'leri
-  const [isAdding, setIsAdding] = useState(false);
-  const [executables, setExecutables] = useState({ sequences: [], regimens: [] });
-  const [formData, setFormData] = useState({ start_time: '', executable_id: '', executable_type: 'Sequence' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [data,        setData]        = useState([]);
+  const [loading,     setLoading]     = useState(true);
+  const [error,       setError]       = useState(null);
+  const [isAdding,    setIsAdding]    = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [isSubmitting,setIsSubmitting]= useState(false);
+  const [expandedId,  setExpandedId]  = useState(null);
+  const [formData,    setFormData]    = useState({ start_time: '', executable_id: '', executable_type: 'Sequence' });
 
   const fetchData = useCallback(() => {
-    if (!token || !endpoint) return;
+    if (!token || !endpoint) {
+      setLoading(false);
+      setError("Bağlantı hatası: Token bulunamadı.");
+      return;
+    }
     setLoading(true);
     setError(null);
-    
-    axios.get(`https://my.farmbot.io${endpoint}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-    .then(res => {
-      let fetched = res.data;
-      if (filterParam && Array.isArray(fetched)) {
-         fetched = fetched.filter(item => {
-           for (const key in filterParam) {
-             const filterVal = filterParam[key];
-             if (Array.isArray(filterVal)) {
-                 if (!filterVal.includes(item[key])) return false;
-             } else {
-                 if (item[key] !== filterVal) return false;
-             }
-           }
-           return true;
-         });
-      }
-      setData(Array.isArray(fetched) ? fetched : [fetched]);
-    })
-    .catch(err => {
-      console.error(err);
-      setError(`${t.error}: AgroEdu API connection failed.`);
-    })
-    .finally(() => setLoading(false));
+    axios.get(`${CLOUD_URL}${endpoint}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => {
+        let filtered = res.data;
+        if (filterParam) filtered = filtered.filter(item => item[filterParam] === true);
+        setData(filtered);
+      })
+      .catch(err => {
+        console.error("Fetch error:", err);
+        setError(err.message);
+      })
+      .finally(() => setLoading(false));
   }, [token, endpoint, filterParam]);
 
-  useEffect(() => {
-    if (isOpen) {
-      if (isAdding) {
-         setIsAdding(false); // Reset add state on fresh open
-      }
+  useEffect(() => { if (isOpen) fetchData(); }, [isOpen, fetchData]);
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Bu kaydı silmek istediğinizden emin misiniz?")) return;
+    try {
+      await axios.delete(`${CLOUD_URL}${endpoint}/${id}`, { headers: { Authorization: `Bearer ${token}` } });
       fetchData();
-    }
-  }, [isOpen, fetchData]);
-
-  if (!isOpen) return null;
-
-  const handleAddNew = () => {
-    setIsAdding(true);
-    setLoading(true);
-    
-    // O anki saati HTML datetime-local formatına çevirme (YYYY-MM-DDThh:mm)
-    const now = new Date();
-    // Offset düzeltmesi
-    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    const initialTime = now.toISOString().slice(0, 16);
-
-    Promise.all([
-      axios.get(`${CLOUD_URL}/api/sequences`, { headers: { Authorization: `Bearer ${token}` } }),
-      axios.get(`${CLOUD_URL}/api/regimens`, { headers: { Authorization: `Bearer ${token}` } })
-    ]).then(([seqRes, regRes]) => {
-      setExecutables({ sequences: seqRes.data, regimens: regRes.data });
-      setFormData({
-        start_time: initialTime,
-        executable_id: seqRes.data.length > 0 ? seqRes.data[0].id : '',
-        executable_type: 'Sequence'
-      });
-    }).catch(err => {
-      console.error("Executables fetch failed:", err);
-      // Even if it fails, maybe allow to show error on form
-    }).finally(() => setLoading(false));
+    } catch { alert(t.error); }
   };
 
-  const handleFormSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.start_time || !formData.executable_id) {
-       alert(t.noData);
-       return;
-    }
-    
+  const handleCreateSequence = async (preset) => {
     setIsSubmitting(true);
-    // API Expects start_time as UTC ISO 8601 string implicitly parsed by AgroEdu
-    const payload = {
-       start_time: new Date(formData.start_time).toISOString(),
-       executable_id: Number(formData.executable_id),
-       executable_type: formData.executable_type,
-       time_unit: "never",
-       repeat: 1
-    };
-
     try {
-      await axios.post(`${CLOUD_URL}/api/farm_events`, payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const payload = { name: preset.name, color: preset.color || 'gray', body: preset.body || [] };
+      const res = await axios.post(`${CLOUD_URL}/api/sequences`, payload, { headers: { Authorization: `Bearer ${token}` } });
       setIsAdding(false);
-      fetchData(); // Listeyi yenile
+      await fetchData();
+      setEditingItem(res.data);
     } catch (err) {
-      console.error("Event creation failed", err);
-      alert(t.error);
-    } finally {
-      setIsSubmitting(false);
-    }
+      console.error('Sequence creation failed:', err.response?.data || err);
+      alert(`Komut oluşturulamadı!`);
+    } finally { setIsSubmitting(false); }
+  };
+
+  const handleUpdateSequence = async (updated) => {
+    setIsSubmitting(true);
+    try {
+      const res = await axios.put(`${CLOUD_URL}/api/sequences/${updated.id}`, updated, { headers: { Authorization: `Bearer ${token}` } });
+      setEditingItem(res.data);
+      fetchData();
+      alert("Kaydedildi! ✅");
+    } catch { alert(t.error); }
+    finally { setIsSubmitting(false); }
+  };
+
+  const handleRunSequence = async (item) => {
+    if (!item.body || item.body.length === 0) { alert("Bu komut boş!"); return; }
+    const url = `${API_BASE}/control/execute_sequence/${item.id}`;
+    try {
+      await axios.post(url);
+      alert('Komut robot kuyruğuna gönderildi! 🚀');
+    } catch (err) { alert(`Hata: ${err.message}`); }
   };
 
   const renderCard = (item, index) => {
-    const itemName = item.name || item.pointer_type || item.type || item.device_id || `Kayıt #${item.id || index}`;
-    
-    if (endpoint === '/api/farm_events') {
-      // Özel Farm Event Gösterimi
-      const startDate = new Date(item.start_time).toLocaleString();
+    const itemName = item.name || item.pointer_type || `Kayıt #${item.id || index}`;
+
+    if (endpoint === '/api/sequences') {
+      const createdAt = new Date(item.created_at).toLocaleDateString('tr-TR');
       return (
-        <div key={item.id || index} className="bg-white p-5 rounded-[24px] border border-blue-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-blue-300 transition-all">
-          <div className="flex items-center gap-2 border-b border-blue-50 pb-3">
-             <CalendarIcon size={16} className="text-blue-500" />
-             <h4 className="font-black text-slate-800 tracking-wide text-sm truncate" title={item.executable_type}>{item.executable_type === 'Sequence' ? t.sequences : t.regimens}</h4>
+        <div key={item.id || index} 
+          onClick={() => setExpandedId(item.id)}
+          className="group bg-white px-5 py-3.5 rounded-[22px] border border-slate-100 flex items-center gap-4 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all cursor-pointer relative"
+        >
+          <div className={`w-2 h-8 rounded-full bg-${item.color || 'gray'}-400 flex-shrink-0`} />
+          <div className="flex-1 min-w-0">
+            <h4 className="font-black text-slate-800 text-sm truncate uppercase tracking-tight">{itemName}</h4>
+            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none block mt-0.5">{item.body?.length || 0} ADIM</span>
           </div>
-          <div className="text-sm font-bold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 text-center">
-            🕒 {startDate}
-          </div>
-          <div className="flex justify-between text-[11px] font-bold text-slate-400 px-1 mt-1">
-            <span>ID: {item.id}</span>
-            <span>Görev No: {item.executable_id}</span>
+          <div className="flex flex-col items-end gap-1">
+             <div className="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all">
+                <button onClick={(e) => { e.stopPropagation(); handleRunSequence(item); }} className="p-2 text-emerald-500 bg-emerald-50 hover:bg-emerald-500 hover:text-white rounded-xl transition-all"><Play size={14} fill="currentColor" /></button>
+                <button onClick={(e) => { e.stopPropagation(); setEditingItem(item); }} className="p-2 text-blue-500 bg-blue-50 hover:bg-blue-500 hover:text-white rounded-xl transition-all"><Settings2 size={14} /></button>
+                <button onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }} className="p-2 text-slate-300 bg-slate-50 hover:bg-red-500 hover:text-white rounded-xl transition-all"><Trash2 size={14} /></button>
+             </div>
+             <span className="text-[8px] font-black text-slate-300 uppercase tracking-tighter">{createdAt}</span>
           </div>
         </div>
       );
     }
 
-    // Normal Generic Card
-    const hasCoordinates = item.x !== undefined || item.y !== undefined || item.z !== undefined;
-    
+    if (endpoint === '/api/farm_events') {
+      const startDate = new Date(item.start_time).toLocaleString();
+      return (
+        <div key={item.id || index} className="group bg-white p-5 rounded-[24px] border border-blue-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-blue-300 transition-all relative">
+          <button onClick={() => handleDelete(item.id)} className="absolute top-4 right-4 p-2 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"><Trash2 size={16} /></button>
+          <div className="flex items-center gap-2 border-b border-blue-50 pb-3 pr-8">
+            <CalendarIcon size={16} className="text-blue-500" />
+            <h4 className="font-black text-slate-800 text-sm truncate uppercase tracking-tight">{item.executable_type === 'Sequence' ? 'Komut' : 'Rejim'}</h4>
+          </div>
+          <div className="text-[11px] font-black text-blue-600 bg-blue-50/50 p-2.5 rounded-xl border border-blue-100/50 text-center uppercase tracking-wider">🕒 {startDate}</div>
+        </div>
+      );
+    }
+
+    const hasCoords = item.x !== undefined || item.y !== undefined || item.z !== undefined;
     return (
-      <div key={item.id || index} className="bg-white p-5 rounded-[24px] border border-slate-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all">
-        <h4 className="font-black text-slate-800 tracking-wide text-sm border-b border-slate-100 pb-3 truncate" title={itemName}>{itemName}</h4>
-        
-        {hasCoordinates && (
-          <div className="flex justify-between items-center bg-slate-50 p-2 rounded-xl text-xs font-mono font-bold text-slate-500 mb-1 border border-slate-100">
-            {item.x !== undefined ? <span className="flex-1 text-center border-r border-slate-200">X:{item.x}</span> : null}
-            {item.y !== undefined ? <span className="flex-1 text-center border-r border-slate-200">Y:{item.y}</span> : null}
-            {item.z !== undefined ? <span className="flex-1 text-center">Z:{item.z}</span> : null}
+      <div key={item.id || index} className="group bg-white p-5 rounded-[24px] border border-slate-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all relative">
+        <div className="flex justify-between items-start border-b border-slate-100 pb-3 gap-2">
+          <h4 className="font-black text-slate-800 text-sm truncate pr-2 uppercase tracking-tight">{itemName}</h4>
+          <button onClick={() => handleDelete(item.id)} className="p-1.5 text-slate-200 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={14} /></button>
+        </div>
+        {hasCoords && (
+          <div className="flex justify-between items-center bg-slate-50/80 p-2.5 rounded-xl text-[10px] font-black text-slate-500 border border-slate-100 uppercase tracking-widest">
+            <span className="flex-1 text-center border-r border-slate-200">X: {item.x}</span>
+            <span className="flex-1 text-center border-r border-slate-200">Y: {item.y}</span>
+            <span className="flex-1 text-center">Z: {item.z}</span>
           </div>
         )}
-
-        <div className="text-xs text-slate-500 grid grid-cols-2 gap-x-3 gap-y-2">
-           {Object.entries(item).map(([k, v]) => {
-             if (['id', 'name', 'x', 'y', 'z', 'created_at', 'updated_at', 'meta', 'pointer_type', 'body'].includes(k)) return null;
-             if (typeof v === 'object') return null; 
-             if (v === null || v === '') return null;
-             
-             const valString = String(v);
-             return (
-               <div key={k} className="flex flex-col bg-slate-50 px-3 py-2 rounded-xl border border-slate-100/50">
-                 <span className="font-bold text-[9px] uppercase tracking-wider text-slate-400 mb-1">{k.replace(/_/g, " ")}:</span>
-                 <span className="font-bold text-slate-700 truncate" title={valString}>{valString}</span>
-               </div>
-             )
-           })}
-        </div>
       </div>
     );
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6 lg:p-12">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md" onClick={onClose}></div>
+    isOpen ? (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 md:p-10 font-sans" onClick={onClose}>
+      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-md transition-opacity duration-500" />
       
-      {/* Modal Container */}
-      <div className="relative bg-slate-50 w-full max-w-6xl h-full max-h-[85vh] rounded-[48px] shadow-2xl flex flex-col animate-in zoom-in-95 duration-300 border border-white/20 overflow-hidden">
+      <div className="relative w-full max-w-7xl h-[85vh] bg-white/90 backdrop-blur-xl rounded-[40px] shadow-2xl border border-white/50 flex flex-col overflow-hidden animate-in zoom-in-95 duration-300" onClick={(e) => e.stopPropagation()}>
         
         {/* Header */}
-        <div className="bg-white flex items-center justify-between p-6 px-8 border-b border-slate-100">
+        <div className="flex items-center justify-between p-8 border-b border-slate-100 flex-shrink-0 z-[160]">
           <div>
-            <h2 className="text-2xl font-black text-emerald-800 tracking-tight">{isAdding ? 'Yeni Görev Planla' : title}</h2>
+            <h2 className="text-3xl font-black text-slate-800 tracking-tight">{title}</h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <p className="text-[10px] text-slate-400 font-mono font-bold">GET {CLOUD_URL}{endpoint}</p>
+              <div className={`w-2 h-2 rounded-full ${loading ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{loading ? 'Senkronize Ediliyor...' : 'Bağlı ve Hazır'}</p>
             </div>
           </div>
-          
-          <div className="flex gap-4">
-            {endpoint === '/api/farm_events' && !isAdding && (
-              <button onClick={handleAddNew} className="flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-3xl transition-all shadow-md hover:shadow-lg">
-                <Plus size={20} /> {t.addPlant}
+          <div className="flex items-center gap-4">
+            {!loading && (
+              <button onClick={() => setIsAdding(true)} className="bg-emerald-500 text-white px-8 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-emerald-600 transition shadow-lg shadow-emerald-500/30">
+                <Plus size={20} /> {t.addSequence || 'Yeni Ekle'}
               </button>
             )}
-            {isAdding && (
-               <button onClick={() => setIsAdding(false)} className="flex items-center justify-center gap-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-5 rounded-3xl transition-all">
-                {t.cancel}
-               </button>
-            )}
-            <button onClick={onClose} className="p-4 bg-slate-50 hover:bg-red-50 hover:text-red-500 rounded-3xl transition-all text-slate-400 shadow-sm border border-slate-100">
-              <X size={24} />
+            <button 
+              onClick={(e) => { e.stopPropagation(); onClose(); }} 
+              className="p-4 hover:bg-slate-100 rounded-3xl transition-colors text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X size={28} />
             </button>
           </div>
         </div>
 
-        {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-8 relative">
-          {loading && !isSubmitting ? (
-            <div className="h-full flex flex-col items-center justify-center text-emerald-600 gap-6">
-              <Loader2 className="animate-spin" size={48} />
-              <p className="font-black text-sm tracking-widest uppercase">{t.syncing}</p>
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-8 relative custom-scrollbar">
+          {loading ? (
+            <div className="h-full flex flex-col items-center justify-center gap-6 text-slate-400">
+              <div className="relative">
+                <Loader2 className="animate-spin" size={64} />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-2 h-2 bg-emerald-500 rounded-full animate-ping" />
+                </div>
+              </div>
+              <p className="font-black uppercase tracking-[0.3em] text-[10px] animate-pulse text-slate-500">Senkronize Ediliyor...</p>
             </div>
           ) : error ? (
-            <div className="h-full flex items-center justify-center">
-              <div className="bg-red-50 border border-red-100 text-red-600 font-bold p-8 rounded-3xl max-w-md text-center shadow-sm">
-                <p>{error}</p>
+            <div className="h-full flex flex-col items-center justify-center text-center p-10">
+              <div className="bg-red-50 text-red-500 p-8 rounded-[32px] border border-red-100 max-w-md shadow-sm">
+                <p className="font-black text-lg mb-2">Eyvah!</p>
+                <p className="font-bold text-sm opacity-80">{error}</p>
+                <button onClick={fetchData} className="mt-6 bg-red-500 text-white px-6 py-2 rounded-xl font-black text-xs hover:bg-red-600 transition">TEKRAR DENE</button>
               </div>
             </div>
-          ) : isAdding ? (
-            // POST FORM EKRANI
-            <div className="max-w-2xl mx-auto bg-white p-8 rounded-[32px] border border-slate-100 shadow-sm">
-              <form onSubmit={handleFormSubmit} className="flex flex-col gap-6">
-                 
-                 <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.type}</label>
-                   <select 
-                      className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
-                      value={formData.executable_type} 
-                      onChange={(e) => {
-                         const type = e.target.value;
-                         const list = type === 'Sequence' ? executables.sequences : executables.regimens;
-                         setFormData({ ...formData, executable_type: type, executable_id: list.length > 0 ? list[0].id : '' });
-                      }}
-                    >
-                      <option value="Sequence">{t.sequences}</option>
-                      <option value="Regimen">{t.regimens}</option>
-                   </select>
-                 </div>
-
-                 <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.events}</label>
-                   <select 
-                      className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
-                      value={formData.executable_id} 
-                      onChange={(e) => setFormData({ ...formData, executable_id: e.target.value })}
-                      required
-                    >
-                      {formData.executable_type === 'Sequence' ? (
-                          executables.sequences.length > 0 ? executables.sequences.map(seq => (
-                            <option key={seq.id} value={seq.id}>{seq.name}</option>
-                          )) : <option value="">(Sequence Bulunamadı)</option>
-                      ) : (
-                          executables.regimens.length > 0 ? executables.regimens.map(reg => (
-                            <option key={reg.id} value={reg.id}>{reg.name}</option>
-                          )) : <option value="">(Regimen Bulunamadı)</option>
-                      )}
-                   </select>
-                 </div>
-
-                 <div className="flex flex-col gap-2">
-                   <label className="text-[11px] font-black uppercase text-slate-400 tracking-widest ml-1">{t.started}</label>
-                   <input 
-                      type="datetime-local" 
-                      className="bg-slate-50 border border-slate-100 rounded-2xl p-4 font-mono font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/20"
-                      value={formData.start_time}
-                      onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
-                      required
-                   />
-                 </div>
-
-                 <button type="submit" disabled={isSubmitting} className="mt-4 bg-emerald-500 text-white font-black py-4 rounded-2xl hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50">
-                    {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : <Save size={20} />}
-                    {isSubmitting ? t.syncing.toUpperCase() : t.save}
-                 </button>
-
-              </form>
-            </div>
-          ) : data.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-slate-400">
-              <div className="w-32 h-32 mb-6 border-4 border-dashed border-slate-200 rounded-full flex items-center justify-center text-slate-200 font-black text-6xl">∅</div>
-              <p className="font-bold text-lg text-slate-500">{t.noData}</p>
-            </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <div className={`grid gap-4 ${endpoint === '/api/sequences' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
               {data.map((item, idx) => renderCard(item, idx))}
             </div>
           )}
         </div>
+
+        {/* OVERLAYS */}
+        {isAdding && endpoint === '/api/sequences' && (
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-xl z-[110] flex items-center justify-center p-10" onClick={() => setIsAdding(false)}>
+            <div className="w-full max-w-5xl bg-white rounded-[40px] shadow-2xl flex flex-col overflow-hidden border border-white max-h-full" onClick={(e) => e.stopPropagation()}>
+              <div className="p-8 border-b flex justify-between items-center bg-slate-50">
+                <h3 className="text-2xl font-black text-slate-800">Hazır Şablonlar</h3>
+                <button onClick={() => setIsAdding(false)} className="p-3 hover:bg-slate-200 rounded-2xl transition-colors"><X size={24} /></button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {PRESETS.map((p, i) => (
+                  <button key={i} onClick={() => handleCreateSequence(p)} disabled={isSubmitting} className="group bg-slate-50 hover:bg-white p-6 rounded-[32px] border-2 border-transparent hover:border-emerald-500 transition-all flex flex-col items-center text-center gap-4">
+                    <div className="w-16 h-16 rounded-3xl bg-white shadow-md flex items-center justify-center text-3xl">{p.emoji}</div>
+                    <div><h4 className="font-black text-slate-800 mb-1">{p.name}</h4><p className="text-[10px] font-bold text-slate-400">{p.desc}</p></div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {editingItem && (
+          <div className="absolute inset-0 bg-slate-100 z-[120] flex flex-col animate-in slide-in-from-bottom duration-500">
+            <div className="flex-1 overflow-hidden p-8">
+              <SequenceEditor sequence={editingItem} onSave={handleUpdateSequence} onCancel={() => setEditingItem(null)} onRun={handleRunSequence} isSaving={isSubmitting} token={token} />
+            </div>
+            <button onClick={() => setEditingItem(null)} className="absolute top-8 right-8 p-3 hover:bg-white rounded-2xl shadow-sm z-[130] transition-transform hover:scale-110"><X size={24} /></button>
+          </div>
+        )}
+
+        {expandedId && (() => {
+          const item = data.find(d => d.id === expandedId);
+          if (!item) return null;
+          return (
+            <div className="absolute inset-0 z-[150] flex items-center justify-center p-6 animate-in zoom-in-95 duration-200" onClick={() => setExpandedId(null)}>
+              <div className="absolute inset-0 bg-slate-900/20 backdrop-blur-sm" />
+              <div className="relative w-full max-w-2xl bg-white rounded-[40px] shadow-2xl border border-white overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
+                <div className="p-8 border-b flex items-center gap-6 bg-slate-50/50">
+                  <div className={`w-3 h-14 rounded-full bg-${item.color || 'gray'}-400 shadow-sm`} />
+                  <div className="flex-1"><h3 className="text-2xl font-black text-slate-800 uppercase tracking-tight">{item.name}</h3><p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">{item.body?.length || 0} ADIM</p></div>
+                  <button onClick={() => setExpandedId(null)} className="p-4 hover:bg-white rounded-3xl transition-all shadow-sm"><X size={24} /></button>
+                </div>
+                <div className="p-8 grid grid-cols-2 gap-4">
+                  {Object.entries(item).map(([k, v]) => {
+                    if (['id','name','body','color','args','created_at','updated_at','meta'].includes(k)) return null;
+                    if (typeof v === 'object' || v === null || v === '') return null;
+                    return (
+                      <div key={k} className="flex flex-col bg-slate-50 px-4 py-3 rounded-2xl border border-slate-100">
+                        <span className="font-black text-[9px] uppercase tracking-tighter text-slate-400 mb-1">{k.replace(/_/g, ' ')}</span>
+                        <span className="font-black text-slate-700 text-sm truncate">{String(v)}</span>
+                      </div>
+                    );
+                  })}
+                  <div className="col-span-2 grid grid-cols-2 gap-4 mt-4 pt-6 border-t">
+                    <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100"><p className="text-[9px] font-black text-emerald-600 uppercase mb-1">Oluşturulma</p><p className="text-xs font-black text-slate-700">{new Date(item.created_at).toLocaleString()}</p></div>
+                    <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100"><p className="text-[9px] font-black text-blue-600 uppercase mb-1">Güncelleme</p><p className="text-xs font-black text-slate-700">{new Date(item.updated_at).toLocaleString()}</p></div>
+                  </div>
+                </div>
+                <div className="p-8 bg-slate-50 border-t flex gap-4">
+                  <button onClick={() => { setExpandedId(null); handleRunSequence(item); }} className="flex-1 bg-emerald-500 text-white py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 hover:bg-emerald-600 shadow-lg shadow-emerald-500/20"><Play size={18} fill="currentColor" /> ÇALIŞTIR</button>
+                  <button onClick={() => { setExpandedId(null); setEditingItem(item); }} className="flex-1 bg-white text-blue-600 border-2 border-blue-100 py-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 hover:bg-blue-50 transition-all"><Settings2 size={18} /> DÜZENLE</button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
+    ) : null
   );
 }

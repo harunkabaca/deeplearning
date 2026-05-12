@@ -21,6 +21,7 @@ import axios from "axios";
 import PlantsPanel from './Panels/PlantsPanel';
 import WeedsPanel from './Panels/WeedsPanel';
 import { CLOUD_URL } from '../config';
+import { X, Leaf } from 'lucide-react';
 
 // ERROR BOUNDARY
 class ErrorBoundary extends React.Component {
@@ -341,8 +342,24 @@ function PointItem({ p, baseZ, onSelectPoint, showPlantSpread, showWeedSpread, s
     );
   }
 
+  if (p.pointer_type === "ToolSlot") {
+    return (
+      <group key={p.id} position={[x, y, is2D ? 5 : baseZ]} {...eventHandlers} scale={scale}>
+        <mesh position={[0, 0, 5]}>
+          <cylinderGeometry args={[20, 20, 10, 16]} />
+          <meshStandardMaterial color="#64748b" />
+        </mesh>
+        <Html center position={[0, 0, 15]} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="bg-slate-800 text-white text-[8px] font-black px-1.5 py-0.5 rounded shadow-xl border border-slate-600">
+            SLOT
+          </div>
+        </Html>
+      </group>
+    );
+  }
+
   return (
-    <group key={p.id} position={[x, y, baseZ]} {...eventHandlers} scale={scale}>
+    <group key={p.id} position={[x, y, is2D ? 5 : baseZ]} {...eventHandlers} scale={scale}>
       <mesh position={[0, 0, 5]}>
         <boxGeometry args={[Math.max(40, r * 2), Math.max(40, r * 2), 40]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -459,7 +476,7 @@ function TargetMarker({ pos, is2D }) {
 }
 
 // BOT ASSEMBLY
-function BotAssembly({ botX, botY, botZ, svgShapes, waterActive }) {
+function BotAssembly({ svgShapes, waterActive }) {
   const aluminumTex = useAluminumTexture();
   const { track: trackShape, beam: beamShape, column: columnShape, zAxis: zAxisShape } = svgShapes;
   const { botSizeX, columnLength, zAxisLength, beamLength, zGantryOffset } = CFG;
@@ -513,7 +530,7 @@ function BotAssembly({ botX, botY, botZ, svgShapes, waterActive }) {
         </group>
       ))}
 
-      <group name="Gantry-X" position={[botX || 0, 0, 0]}>
+      <group name="Gantry-X" position={[0, 0, 0]}>
         {[0, 1].map(i => {
           const colY = i === 0 ? -extrusionWidth : BWO;
           return (
@@ -531,9 +548,9 @@ function BotAssembly({ botX, botY, botZ, svgShapes, waterActive }) {
           </Extrude>
         )}
 
-        <group name="CrossSlide-Y" position={[0, botY || 0, 0]}>
+        <group name="CrossSlide-Y" position={[0, 0, 0]}>
           <GLBPart url="/3D/models/cross_slide.glb" position={[TS(-1.5, BLO) + BXO, TS(5, BWO) + BYO, columnLength + 105]} rotation={[0, 0, Math.PI / 2]} />
-          <group name="ZAxis-Z" position={[0, utmRadius, (botZ || 0)]}>
+          <group name="ZAxis-Z" position={[0, utmRadius, 0]}>
             {zAxisShape && <Extrude args={[zAxisShape, { steps: 1, depth: zAxisLength, bevelEnabled: false }]} position={[TS(0, BLO) + BXO, TS(0, BWO) + BYO, zZero]}><meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.1} map={aluminumTex} /></Extrude>}
             <GLBPart url="/3D/models/utm.glb" position={[TS(11, BLO) + BXO, TS(-utmRadius, BWO) + BYO, zZero + 35 / 2 - 19]} rotation={[0, 0, Math.PI / 2]} scale={1000} />
             <group rotation={[Math.PI, 0, 0]} position={[TS(extrusionWidth + 3, BLO) + BXO, TS(0, BWO) + BYO, -(zZero - 140 + zGantryOffset + 20)]}>
@@ -574,21 +591,36 @@ function RaisedBedWalls({ centerX, centerY }) {
 }
 
 function AnimatedBot({ targetX, targetY, targetZ, svgShapes, waterActive }) {
-  const ref = useRef({ x: 0, y: 0, z: 0 });
-  const [pos, setPos] = useState({ x: 0, y: 0, z: 0 });
+  const groupRef = useRef();
+  const internalPos = useRef({ x: 0, y: 0, z: 0 });
   const timer = useMemo(() => new SimpleTimer(), []);
 
   useFrame(() => {
     timer.update();
     const delta = timer.getDelta();
     const lerp = 1 - Math.pow(0.001, delta);
-    ref.current.x += ((targetX || 0) - ref.current.x) * lerp;
-    ref.current.y += ((targetY || 0) - ref.current.y) * lerp;
-    ref.current.z += ((targetZ || 0) - ref.current.z) * lerp;
-    setPos({ x: ref.current.x, y: ref.current.y, z: ref.current.z });
+    
+    internalPos.current.x += ((targetX || 0) - internalPos.current.x) * lerp;
+    internalPos.current.y += ((targetY || 0) - internalPos.current.y) * lerp;
+    internalPos.current.z += ((targetZ || 0) - internalPos.current.z) * lerp;
+
+    if (groupRef.current) {
+      // Doğrudan ref üzerinden pozisyonları dağıtıyoruz (React render olmadan)
+      const gantryX = groupRef.current.getObjectByName("Gantry-X");
+      const crossSlideY = groupRef.current.getObjectByName("CrossSlide-Y");
+      const zAxisZ = groupRef.current.getObjectByName("ZAxis-Z");
+
+      if (gantryX) gantryX.position.x = internalPos.current.x;
+      if (crossSlideY) crossSlideY.position.y = internalPos.current.y;
+      if (zAxisZ) zAxisZ.position.z = internalPos.current.z;
+    }
   });
 
-  return <BotAssembly botX={pos.x} botY={pos.y} botZ={pos.z} svgShapes={svgShapes} waterActive={waterActive} />;
+  return (
+    <group ref={groupRef}>
+      <BotAssembly svgShapes={svgShapes} waterActive={waterActive} />
+    </group>
+  );
 }
 
 function AgroEduScene({ botX, botY, botZ, waterActive, token, onSelectPoint, refreshTrigger, showPlantSpread, showWeedSpread, selectedPoint, is2D, isDarkMode, isMoveToMode, onGo, markedPosition, setMarkedPosition, pathTrail }) {
@@ -655,7 +687,7 @@ function AgroEduScene({ botX, botY, botZ, waterActive, token, onSelectPoint, ref
         opacity={0.6}
         scale={BLO * 1.5}
         blur={2}
-        far={100}
+        far={1000}
         resolution={512}
         color="#000000"
       />
@@ -698,35 +730,44 @@ function AgroEduScene({ botX, botY, botZ, waterActive, token, onSelectPoint, ref
       <DigitalTwinEcosystem token={token} onSelectPoint={onSelectPoint} refreshTrigger={refreshTrigger} showPlantSpread={showPlantSpread} showWeedSpread={showWeedSpread} selectedPoint={selectedPoint} is2D={is2D} />
 
       {is2D ? (
-        <group position={[TS(botX, BLO) + BXO, TS(botY, BWO) + BYO, 15]}>
-          {/* 2D Bot Indicator - Premium Crosshair Style */}
-          <mesh>
-            <circleGeometry args={[80, 32]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={0.15} />
+        <group position={[TS(botX, BLO) + BXO, TS(botY, BWO) + BYO, 50]} renderOrder={100}>
+          {/* 2D Bot Indicator - High Visibility Cyan Visor */}
+          <mesh renderOrder={101}>
+            <ringGeometry args={[56, 64, 32]} />
+            <meshBasicMaterial color="#FF0055" transparent opacity={1} depthTest={false} />
           </mesh>
-          <mesh>
-            <ringGeometry args={[58, 62, 32]} />
-            <meshBasicMaterial color="#10b981" />
+          
+          {/* Crosshair lines - Bolder */}
+          <mesh position={[0, 0, 0]} renderOrder={102}>
+            <planeGeometry args={[220, 3]} />
+            <meshBasicMaterial color="#FF0055" transparent opacity={0.85} depthTest={false} />
           </mesh>
-          {/* Crosshair lines */}
-          <mesh position={[0, 0, 0.1]}>
-            <planeGeometry args={[160, 2]} />
-            <meshBasicMaterial color="#10b981" />
+          <mesh position={[0, 0, 0]} renderOrder={102}>
+            <planeGeometry args={[3, 220]} />
+            <meshBasicMaterial color="#FF0055" transparent opacity={0.85} depthTest={false} />
           </mesh>
-          <mesh position={[0, 0, 0.1]}>
-            <planeGeometry args={[2, 160]} />
-            <meshBasicMaterial color="#10b981" />
+
+          {/* Decorative Corner Brackets - Thicker */}
+          {[0, 1, 2, 3].map(i => (
+            <group key={i} rotation={[0, 0, (i * Math.PI) / 2]} renderOrder={103}>
+              <mesh position={[95, 95, 0]}>
+                <planeGeometry args={[40, 4]} />
+                <meshBasicMaterial color="#FF0055" transparent opacity={0.9} depthTest={false} />
+              </mesh>
+              <mesh position={[95, 95, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <planeGeometry args={[40, 4]} />
+                <meshBasicMaterial color="#FF0055" transparent opacity={0.9} depthTest={false} />
+              </mesh>
+            </group>
+          ))}
+
+          {/* Outer Pulse Ring */}
+          <mesh renderOrder={101}>
+            <ringGeometry args={[120, 122, 32]} />
+            <meshBasicMaterial color="#FF0055" transparent opacity={0.5} depthTest={false} />
           </mesh>
-          {/* Outer decorative rings */}
-          <mesh rotation={[0, 0, Math.PI / 4]}>
-            <ringGeometry args={[85, 87, 4]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={0.6} />
-          </mesh>
-          <mesh>
-            <ringGeometry args={[110, 112, 32]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={0.2} />
-          </mesh>
-          <pointLight color="#10b981" intensity={5} distance={300} />
+          
+          <pointLight color="#FF0055" intensity={20} distance={600} />
         </group>
       ) : (
         <AnimatedBot targetX={botX} targetY={botY} targetZ={botZ} svgShapes={shapes} waterActive={waterActive} />
@@ -761,11 +802,38 @@ function LoadingFallback() {
 export default function AgroEduVisualizer({ coords, waterActive = false, token, refreshTrigger, onGo, activePanel, onPanelClose, t, isDarkMode }) {
   const [bot, setBot] = useState({ x: 0, y: 0, z: 0 });
   const [selectedPoint, setSelectedPoint] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSavePoint = async () => {
+    if (!token || !selectedPoint) return;
+    setIsSaving(true);
+    try {
+      await axios.put(`https://my.farmbot.io/api/points/${selectedPoint.id}`, {
+        x: Number(selectedPoint.x),
+        y: Number(selectedPoint.y),
+        z: Number(selectedPoint.z),
+        radius: Number(selectedPoint.radius),
+        depth: Number(selectedPoint.depth),
+        plant_stage: selectedPoint.plant_stage
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      // Optionally trigger a refresh or close panel
+      setSelectedPoint(null);
+      if (onPanelClose) onPanelClose(); // If we want to refresh, the parent will handle it if we trigger something, but for now just closing is fine.
+    } catch (err) {
+      console.error("Kaydetme hatası:", err);
+      alert(t.error || "Hata");
+    } finally {
+      setIsSaving(false);
+    }
+  };
   const [showPlantSpread, setShowPlantSpread] = useState(false);
   const [showWeedSpread, setShowWeedSpread] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [is2D, setIs2D] = useState(false);
   const [isMoveToMode, setIsMoveToMode] = useState(false);
+  const [zUnlocked, setZUnlocked] = useState(false);
 
   const [markedPosition, setMarkedPosition] = useState(null);
   const [pathTrail, setPathTrail] = useState([]);
@@ -788,7 +856,17 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
   return (
     <div className="relative w-full h-full bg-slate-950 rounded-[32px] overflow-hidden shadow-2xl border border-slate-700/50">
       <ErrorBoundary>
-        <Canvas shadows={{ type: THREE.PCFShadowMap }} gl={{ antialias: true }}>
+        <Canvas 
+          shadows={false}
+          dpr={[1, 1.5]}
+          gl={{ 
+            powerPreference: "high-performance",
+            antialias: true,
+            preserveDrawingBuffer: true,
+            alpha: true
+          }}
+          camera={{ position: [2000, 2000, 2000], fov: 40 }}
+        >
           <Suspense fallback={<LoadingFallback />}>
             <AgroEduScene 
               botX={bot.x} botY={bot.y} botZ={bot.z} 
@@ -805,7 +883,7 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
 
         {activePanel === 'plants' && (
           <div className="absolute top-0 right-0 h-full w-[350px] z-20 animate-in slide-in-from-right duration-300">
-            <PlantsPanel isOpen={true} onClose={onPanelClose} token={token} currentCoords={bot} isFloating={true} t={t} />
+            <PlantsPanel isOpen={true} onClose={onPanelClose} token={token} currentCoords={bot} isFloating={true} t={t} onPlantSelect={setSelectedPoint} />
           </div>
         )}
 
@@ -913,132 +991,170 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
       </div>
 
       {selectedPoint && (
-        <div className="absolute top-5 right-5 w-[380px] bg-[#1a291f] rounded-lg border border-[#2b3f32] shadow-2xl z-[9999] font-sans">
-
+        <div 
+          className={`absolute top-0 right-0 h-full w-80 shadow-2xl z-[9999] flex flex-col border-l transition-all duration-300 animate-in slide-in-from-right ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-green-50/95 backdrop-blur-sm border-green-100'}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* HEADER */}
-          <div className="flex justify-between items-center p-4 border-b border-[#2b3f32]">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setSelectedPoint(null)} className="text-white hover:text-gray-300">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-              </button>
-              <h3 className="text-white font-bold text-[22px]" style={{ fontFamily: 'Georgia, serif' }}>
-                Edit {selectedPoint.name || selectedPoint.pointer_type === 'Plant' ? (selectedPoint.openfarm_slug ? selectedPoint.openfarm_slug.charAt(0).toUpperCase() + selectedPoint.openfarm_slug.slice(1) : 'Plant') : selectedPoint.pointer_type}
-              </h3>
-            </div>
-            <button className="text-gray-400 hover:text-red-400">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+          <div className={`p-4 flex justify-between items-center border-b ${isDarkMode ? 'border-slate-800' : 'border-green-100'}`}>
+            <h3 className={`text-base font-black tracking-tight flex items-center gap-2.5 ${isDarkMode ? 'text-white' : 'text-green-900'}`}>
+              <span className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.3)]"></span>
+              {t.editPoint}
+            </h3>
+            <button 
+              onClick={() => { setSelectedPoint(null); onPanelClose && onPanelClose(); }}
+              className={`p-2 rounded-lg transition-all active:scale-90 ${isDarkMode ? 'hover:bg-slate-800 text-slate-400' : 'hover:bg-white/50 text-green-600'}`}
+            >
+              <X size={18} />
             </button>
           </div>
 
-          <div className="p-3 flex flex-col gap-3 max-h-[500px] overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
-            {/* PLANT TYPE */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3">
-              <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.plantType}</label>
-              <div className="flex items-center gap-2 text-white text-sm underline decoration-gray-400 cursor-pointer hover:text-emerald-300">
-                {(() => {
-                  const slug = (selectedPoint.openfarm_slug || "").toLowerCase();
-                  const name = (selectedPoint.name || "").toLowerCase();
-                  return t.plantNames[slug] || t.plantNames[name] || selectedPoint.name || selectedPoint.openfarm_slug;
-                })()}
-                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+          <div className="flex-1 p-4 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
+            {/* PLANT TYPE CARD */}
+            <div className={`p-4 rounded-xl border transition-all ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>
+              <label className="block text-[9px] font-black text-green-600/50 mb-2 uppercase tracking-widest">{t.plantType}</label>
+              <div className={`flex items-center gap-2 text-sm font-bold ${isDarkMode ? 'text-white' : 'text-green-900'}`}>
+                <span className="underline decoration-green-500/20 underline-offset-4">
+                  {(() => {
+                    const slug = (selectedPoint.openfarm_slug || "").toLowerCase();
+                    const name = (selectedPoint.name || "").toLowerCase();
+                    return t.plantNames[slug] || t.plantNames[name] || selectedPoint.name || selectedPoint.openfarm_slug;
+                  })()}
+                </span>
+                <Leaf size={14} className="text-green-500 opacity-40" />
               </div>
             </div>
 
-            {/* STARTED / STATUS / AGE */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex gap-4">
-              <div className="flex-1">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.started}</label>
-                <div className="flex items-center bg-white rounded-sm px-2 h-8">
-                  <input type="text" value={new Date(selectedPoint.created_at || Date.now()).toLocaleDateString()} readOnly className="w-full bg-transparent text-black text-sm outline-none" />
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="black" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
-                </div>
-              </div>
-              <div className="flex-1">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.status}</label>
-                <select className="w-full bg-white text-black h-8 rounded-sm text-sm outline-none px-1">
-                  <option>{selectedPoint.plant_stage === 'planted' ? t.planted : selectedPoint.plant_stage === 'planned' ? t.planned : selectedPoint.plant_stage === 'harvested' ? t.harvested : selectedPoint.plant_stage || t.planted}</option>
-                  <option value="planned">{t.planned}</option>
+            {/* STATUS & DATE ROW */}
+            <div className={`p-4 rounded-xl border grid grid-cols-2 gap-4 ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">{t.status}</label>
+                <select 
+                  value={selectedPoint.plant_stage || "planted"} 
+                  onChange={(e) => setSelectedPoint({ ...selectedPoint, plant_stage: e.target.value })}
+                  className={`w-full h-9 px-2 rounded-lg text-[11px] font-bold outline-none border transition-all ${isDarkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-green-100 text-green-900'}`}
+                >
+                  <option value="planted">{t.planted}</option>
                   <option value="harvested">{t.harvested}</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.age}</label>
-                <div className="text-white text-sm mt-1">3 {t.daysOld}</div>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">{t.age}</label>
+                <div className={`h-9 flex items-center px-3 rounded-lg text-[10px] font-black border ${isDarkMode ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-green-500/5 border-green-100 text-green-600'}`}>
+                  3 {t.daysOld}
+                </div>
               </div>
             </div>
 
-            {/* X Y Z */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex gap-3 items-end">
-              <div className="w-16">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">X (mm)</label>
-                <input type="number" value={Math.round(selectedPoint.x)} readOnly className="w-full bg-white text-black h-8 rounded-sm px-2 text-sm outline-none" />
+            {/* COORDINATES PANEL - FIXED SYMMETRY */}
+            <div className={`p-4 rounded-xl border flex flex-col gap-4 ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>
+              <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">{t.coordinates} (mm)</label>
+              <div className="grid grid-cols-3 gap-3">
+                {/* X AXIS */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[9px] font-black text-slate-400 uppercase ml-1">x</span>
+                  <div className={`h-11 flex items-center rounded-xl overflow-hidden border transition-all ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-white border-green-50 shadow-sm'}`}>
+                    <input 
+                      type="number" 
+                      value={Math.round(selectedPoint.x || 0)} 
+                      onChange={(e) => setSelectedPoint({ ...selectedPoint, x: e.target.value })}
+                      className={`w-full h-full bg-transparent px-3 font-mono text-xs font-black outline-none ${isDarkMode ? 'text-white' : 'text-green-900'}`} 
+                    />
+                  </div>
+                </div>
+
+                {/* Y AXIS */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[9px] font-black text-slate-400 uppercase ml-1">y</span>
+                  <div className={`h-11 flex items-center rounded-xl overflow-hidden border transition-all ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-white border-green-50 shadow-sm'}`}>
+                    <input 
+                      type="number" 
+                      value={Math.round(selectedPoint.y || 0)} 
+                      onChange={(e) => setSelectedPoint({ ...selectedPoint, y: e.target.value })}
+                      className={`w-full h-full bg-transparent px-3 font-mono text-xs font-black outline-none ${isDarkMode ? 'text-white' : 'text-green-900'}`} 
+                    />
+                  </div>
+                </div>
+
+                {/* Z AXIS WITH INTEGRATED LOCK */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[9px] font-black text-slate-400 uppercase ml-1">z</span>
+                  <div className={`relative h-11 flex items-center rounded-xl border transition-all overflow-hidden ${zUnlocked ? (isDarkMode ? 'bg-green-500/10 border-green-500/30' : 'bg-green-50 border-green-200 shadow-sm') : (isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-white border-green-50 shadow-sm')}`}>
+                    <input 
+                      type="text" 
+                      value={selectedPoint.z === undefined ? 0 : selectedPoint.z}
+                      onChange={(e) => zUnlocked && setSelectedPoint({ ...selectedPoint, z: e.target.value })}
+                      readOnly={!zUnlocked}
+                      className={`w-full h-full bg-transparent px-3 font-mono text-xs font-black outline-none ${zUnlocked ? (isDarkMode ? 'text-white' : 'text-green-900') : 'text-slate-400'}`} 
+                    />
+                    <button 
+                      onClick={() => setZUnlocked(!zUnlocked)} 
+                      className={`absolute right-1 top-1 bottom-1 px-2 rounded-lg transition-all active:scale-90 flex items-center justify-center ${zUnlocked ? 'bg-green-600 text-white shadow-lg animate-pulse' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+                    >
+                      {zUnlocked ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div className="w-16">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">Y (mm)</label>
-                <input type="number" value={Math.round(selectedPoint.y)} readOnly className="w-full bg-white text-black h-8 rounded-sm px-2 text-sm outline-none" />
-              </div>
-              <div className="w-16">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">Z (mm) <span className="rounded-full border border-gray-400 text-gray-400 text-[8px] px-1 ml-0.5">?</span></label>
-                <input type="number" value={Math.round(selectedPoint.z || 0)} readOnly className="w-full bg-[#e0e0e0] text-black h-8 rounded-sm px-2 text-sm outline-none cursor-not-allowed" />
-              </div>
-              <div className="flex flex-1 items-center h-8">
-                <button onClick={() => {
-                  if (onGo) onGo({ x: selectedPoint.x, y: selectedPoint.y, z: bot.z });
-                }} className="bg-[#5a625e] hover:bg-[#6c7570] text-white text-[11px] font-bold h-full px-2 rounded-l-sm flex-1 whitespace-nowrap transition-colors">
-                  {t.goXY}
+              
+              <div className="grid grid-cols-2 gap-3 mt-1">
+                <button 
+                  onClick={() => { if (onGo) onGo({ x: selectedPoint.x, y: selectedPoint.y, z: zUnlocked ? Number(selectedPoint.z || 0) : coords.z }); }} 
+                  className={`h-12 text-white font-black rounded-xl uppercase text-[11px] tracking-widest transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 ${isDarkMode ? 'bg-slate-700 hover:bg-slate-600' : 'bg-emerald-600 hover:bg-emerald-500'}`}
+                >
+                  {t.goTo || "GİT"}
                 </button>
-                <button className="bg-[#5a625e] hover:bg-[#6c7570] text-white h-full px-2 rounded-r-sm border-l border-[#444a47]">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                <button 
+                  onClick={handleSavePoint}
+                  disabled={isSaving}
+                  className={`h-12 text-white font-black rounded-xl uppercase text-[11px] tracking-widest transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 ${isSaving ? 'opacity-50 cursor-not-allowed bg-blue-400' : 'bg-blue-500 hover:bg-blue-400 shadow-blue-500/30'}`}
+                >
+                  {isSaving ? "..." : (t.save || "KAYDET")}
                 </button>
               </div>
             </div>
 
-            {/* RADIUS DEPTH */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex gap-4">
-              <div className="flex-1">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.radius} (mm)</label>
-                <input type="number" value={Math.round(selectedPoint.radius)} readOnly className="w-full bg-white text-black h-8 rounded-sm px-2 text-sm outline-none" />
+            {/* RADIUS & DEPTH */}
+            <div className={`p-4 rounded-xl border grid grid-cols-2 gap-4 ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">{t.radius} (mm)</label>
+                <div className={`h-9 flex items-center rounded-lg overflow-hidden border ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-white border-green-50'}`}>
+                  <input 
+                    type="number" 
+                    value={Math.round(selectedPoint.radius || 0)} 
+                    onChange={(e) => setSelectedPoint({ ...selectedPoint, radius: e.target.value })}
+                    className={`w-full h-full bg-transparent px-3 font-mono text-[11px] font-bold outline-none ${isDarkMode ? 'text-white' : 'text-green-900'}`} 
+                  />
+                </div>
               </div>
-              <div className="flex-1">
-                <label className="block text-[10px] font-bold text-gray-300 mb-1 uppercase">{t.depth} (mm)</label>
-                <input type="number" value={Math.round(selectedPoint.depth || 5)} readOnly className="w-full bg-[#e0e0e0] text-black h-8 rounded-sm px-2 text-sm outline-none cursor-not-allowed" />
+              <div className="flex-1 min-w-0">
+                <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">{t.depth} (mm)</label>
+                <div className={`h-9 flex items-center rounded-lg overflow-hidden border ${isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-white border-green-50'}`}>
+                  <input 
+                    type="number" 
+                    value={Math.round(selectedPoint.depth || 5)} 
+                    onChange={(e) => setSelectedPoint({ ...selectedPoint, depth: e.target.value })}
+                    className={`w-full h-full bg-transparent px-3 font-mono text-[11px] font-bold outline-none ${isDarkMode ? 'text-white' : 'text-green-900'}`} 
+                  />
+                </div>
               </div>
             </div>
-
-            {/* WATER */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex justify-between items-center">
-              <label className="text-[10px] font-bold text-gray-300 uppercase">{t.water}</label>
-              <select className="w-48 bg-white text-black h-8 rounded-sm text-sm outline-none px-1">
-                <option>{t.none}</option>
-              </select>
-            </div>
-
-            {/* SPREAD */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex justify-between items-center">
-              <label className="text-[10px] font-bold text-gray-300 uppercase">{t.spread}</label>
-              <select className="w-48 bg-white text-black h-8 rounded-sm text-sm outline-none px-1">
-                <option>{t.none}</option>
-              </select>
-            </div>
-
-            {/* HEIGHT */}
-            <div className="bg-[#24362a] border border-[#3a4e40] rounded-md p-3 flex justify-between items-center">
-              <label className="text-[10px] font-bold text-gray-300 uppercase">{t.height}</label>
-              <select className="w-48 bg-white text-black h-8 rounded-sm text-sm outline-none px-1">
-                <option>None</option>
-              </select>
-            </div>
-
           </div>
         </div>
       )}
 
-      <div className="absolute bottom-5 left-5 grid grid-cols-3 gap-3 bg-black/70 backdrop-blur-xl p-4 rounded-2xl border border-emerald-500/20 shadow-xl pointer-events-none z-10">
+      <div className="absolute bottom-5 left-5 grid grid-cols-3 gap-3 bg-black/70 backdrop-blur-xl p-4 rounded-2xl border border-green-500/20 shadow-xl pointer-events-none z-10">
         {['X', 'Y', 'Z'].map(a => (
-          <div key={a} className="bg-emerald-500/10 px-3 py-2 rounded-xl text-center">
-            <p className="text-[9px] text-emerald-500 font-bold">{a}</p>
-            <p className="text-white text-sm font-bold">
-              {Math.round(a === 'X' ? bot.x : a === 'Y' ? bot.y : bot.z)}
+          <div key={a} className="bg-green-500/10 px-3 py-2 rounded-xl text-center">
+            <p className="text-[9px] text-green-500 font-bold">{a}</p>
+            <p className="text-white text-sm font-black font-mono">
+              {Math.round(a === 'X' ? coords.x : a === 'Y' ? coords.y : coords.z)}
             </p>
           </div>
         ))}

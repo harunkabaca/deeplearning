@@ -41,6 +41,7 @@ function App() {
    const [refreshTwin, setRefreshTwin] = useState(0);
 
    const openModal = (title, endpoint, filterParam = null) => {
+      if (!isLoggedIn) return;
       setActiveModal({ isOpen: true, title, endpoint, filterParam });
    };
 
@@ -77,7 +78,7 @@ function App() {
 
    useEffect(() => {
       if (!isLoggedIn) return;
-      const interval = setInterval(fetchCurrentPosition, 1000);
+      const interval = setInterval(fetchCurrentPosition, 200);
       return () => clearInterval(interval);
    }, [isLoggedIn]);
 
@@ -111,6 +112,32 @@ function App() {
       addLog(`${t.error}: ${msg}`);
     }
     finally { setTimeout(() => setIsMoving(false), 800); }
+  };
+
+  const handleHome = async (axis = "all") => {
+    if (isMoving) return;
+    setIsMoving(true);
+    try {
+      await axios.post(`${API_BASE}/control/home?axis=${axis}`);
+      addLog(`${t.goHome || "Eve gidiliyor"}: ${axis}`);
+    } catch (err) {
+      addLog(`${t.error}: Homing başarısız.`);
+    } finally {
+      setTimeout(() => setIsMoving(false), 800);
+    }
+  };
+
+  const handleFindHome = async (axis = "all") => {
+    if (isMoving) return;
+    setIsMoving(true);
+    try {
+      await axios.post(`${API_BASE}/control/find_home?axis=${axis}`);
+      addLog(`${t.findHome || "Kalibrasyon başladı"}: ${axis}`);
+    } catch (err) {
+      addLog(`${t.error}: Kalibrasyon başlatılamadı.`);
+    } finally {
+      setTimeout(() => setIsMoving(false), 800);
+    }
   };
 
   const toggleWater = async () => {
@@ -241,8 +268,20 @@ function App() {
                      <button onClick={() => isLocked && axios.post(`${API_BASE}/control/unlock`).then(() => addLog("Kilit açıldı")).catch(() => addLog("Kilit açılamadı"))} className={`py-4 rounded-2xl font-black text-[11px] hover:-translate-y-0.5 active:scale-95 transition-all ${isLocked ? 'bg-orange-500 text-white shadow-[0_10px_20px_-5px_rgba(249,115,22,0.5)]' : c_btn + ' text-slate-400 cursor-default'}`}>{isLocked ? "UNLOCK" : t.noLock}</button>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
-                     <button onClick={() => axios.post(`${API_BASE}/control/home`).then(() => addLog("Eve gidiliyor...")).catch(() => addLog("Hata!"))} className={`py-4 rounded-2xl font-black text-[11px] transition-all hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 ${c_btn} text-emerald-600`}><Home size={16} /> {t.goHome || "EVE GİT"}</button>
-                     <button onClick={() => axios.post(`${API_BASE}/control/find_home`).then(() => addLog("Kalibrasyon başladı...")).catch(() => addLog("Hata!"))} className={`py-4 rounded-2xl font-black text-[11px] transition-all hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 ${c_btn} text-indigo-500`}><Target size={16} /> {t.findHome || "SIFIRLA"}</button>
+                     <button 
+                       onClick={() => handleHome()} 
+                       disabled={isMoving}
+                       className={`py-4 rounded-2xl font-black text-[11px] transition-all hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 ${isMoving ? 'opacity-50 cursor-not-allowed' : ''} ${c_btn} text-emerald-600`}
+                     >
+                       <Home size={16} /> {t.goHome || "EVE GİT"}
+                     </button>
+                     <button 
+                       onClick={() => handleFindHome()} 
+                       disabled={isMoving}
+                       className={`py-4 rounded-2xl font-black text-[11px] transition-all hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2 ${isMoving ? 'opacity-50 cursor-not-allowed' : ''} ${c_btn} text-indigo-500`}
+                     >
+                       <Target size={16} /> {t.findHome || "KALİBRE ET"}
+                     </button>
                   </div>
                </div>
 

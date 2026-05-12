@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { X, Search, Trash2, Plus, Leaf } from 'lucide-react';
 
-export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, currentCoords, isFloating = false, t }) {
+export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, currentCoords, isFloating = false, t, onPlantSelect }) {
   const [plants, setPlants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -161,7 +161,7 @@ export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, c
               <div className="p-8 text-center text-gray-500 font-bold text-sm">{t.noData}</div>
            ) : (
               filteredPlants.map(plant => (
-                 <div key={plant.id} className="group px-5 py-4 border-b border-[#2b3f32] flex items-center justify-between hover:bg-[#24362a] transition-colors cursor-pointer">
+                 <div key={plant.id} onClick={() => onPlantSelect && onPlantSelect(plant)} className="group px-5 py-4 border-b border-[#2b3f32] flex items-center justify-between hover:bg-[#24362a] transition-colors cursor-pointer">
                     <div className="flex items-center gap-4">
                        <div className="w-10 h-10 rounded-2xl border border-emerald-500/30 bg-[#24362a] flex items-center justify-center text-lg shadow-inner">
                           <Leaf size={18} className="text-emerald-500" />
