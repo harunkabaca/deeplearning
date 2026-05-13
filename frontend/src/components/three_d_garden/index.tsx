@@ -51,7 +51,7 @@ export const ThreeDGarden = (props: ThreeDGardenProps) => {
               src={FilePath.THREE_D_GARDEN_LOADING}
               alt={"Loading 3D interactive experience..."} />
             <h1 className={"three-d-garden-loading-text"}>
-              {t("Loading interactive 3D AgroEdu...")}
+              {t("Loading interactive 3D AgroBot...")}
             </h1>
           </div>}>
         <Canvas

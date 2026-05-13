@@ -80,7 +80,7 @@ export const PublicOverlay = (props: OverlayProps) => {
       <div className={"settings-bar"}>
         <PublicOverlaySection
           {...commonSectionProps}
-          title={"FarmBot"}
+          title={"AgroBot"}
           configKey={"sizePreset"}
           options={{
             "genesis": "Genesis",
@@ -134,10 +134,10 @@ const PromoInfo = (props: PromoInfoProps) => {
     {isGenesis
       ? <div className="description">
         <p className="short">
-          FarmBot Genesis is our flagship kit for prosumers and enthusiasts.
+          AgroBot Genesis is our flagship kit for prosumers and enthusiasts.
         </p>
         <p className="full">
-          FarmBot Genesis is our flagship kit for prosumers and enthusiasts
+          AgroBot Genesis is our flagship kit for prosumers and enthusiasts
           featuring our most advanced technology, features, and options.
           Coming 95% pre-assembled in the box, Genesis can be installed on
           an existing raised bed in an afternoon. It is suitable for fixed
@@ -150,7 +150,7 @@ const PromoInfo = (props: PromoInfoProps) => {
           family of four.
         </p>
         <p className="full">
-          Covering 400% the area, FarmBot Genesis XL can grow enough veggies
+          Covering 400% the area, AgroBot Genesis XL can grow enough veggies
           for a family of four, provides ample room for student competitions,
           and can take research experiments to new scale. Suitable for fixed
           installations at home, farm to fork restaurants, schools and
@@ -313,7 +313,7 @@ export const PrivateOverlay = (props: OverlayProps) => {
       <Toggle {...common} configKey={"zoomBeacons"} />
       <label>{"Presets"}</label>
       <Radio {...common} configKey={"label"} addLabel={"packaging"}
-        options={["FarmBot Genesis", "FarmBot Genesis XL", "FarmBot Jr", "box"]} />
+        options={["AgroBot Genesis", "AgroBot Genesis XL", "AgroBot Jr", "box"]} />
       <Radio {...common} configKey={"kitVersion"}
         options={["v1.8", "v1.7", "v1000"]} />
       <Radio {...common} configKey={"sizePreset"}

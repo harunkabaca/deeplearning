@@ -1,11 +1,11 @@
 export const translations = {
   tr: {
     // Giriş Ekranı
-    loginTitle: "AgroEdu Kontrol Merkezi",
+    loginTitle: "AgroBot Kontrol Merkezi",
     emailLabel: "E-Posta Adresi",
     passwordLabel: "Şifre",
     startSystem: "Sistemi Başlat",
-    loggingIn: "AgroEdu bulut sunucusuna bağlanılıyor...",
+    loggingIn: "AgroBot bulut sunucusuna bağlanılıyor...",
     loginError: "Giriş Başarısız! Lütfen bilgilerinizi kontrol edin. 🔴",
 
     // Menü ve Navigasyon (Hamburger)
@@ -114,11 +114,11 @@ export const translations = {
     }
   },
   en: {
-    loginTitle: "AgroEdu Control Center",
+    loginTitle: "AgroBot Control Center",
     emailLabel: "Email Address",
     passwordLabel: "Password",
     startSystem: "Start System",
-    loggingIn: "Connecting to AgroEdu Cloud...",
+    loggingIn: "Connecting to AgroBot Cloud...",
     loginError: "Login Failed! Please check your credentials. 🔴",
 
     menu: "MAIN MENU",
@@ -219,11 +219,11 @@ export const translations = {
     }
   },
   de: {
-    loginTitle: "AgroEdu Kontrollzentrum",
+    loginTitle: "AgroBot Kontrollzentrum",
     emailLabel: "E-Mail-Adresse",
     passwordLabel: "Passwort",
     startSystem: "System Starten",
-    loggingIn: "Verbindung zur AgroEdu-Cloud...",
+    loggingIn: "Verbindung zur AgroBot-Cloud...",
     loginError: "Anmeldung fehlgeschlagen! Bitte Daten prüfen. 🔴",
 
     menu: "HAUPTMENÜ",

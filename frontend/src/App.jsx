@@ -218,7 +218,7 @@ function App() {
                <button onClick={() => setIsMenuOpen(true)} className={`p-4 rounded-2xl transition-all ${c_inner} text-emerald-600`}>
                   <Menu size={24} />
                </button>
-               <h1 className="text-xl font-black uppercase italic tracking-tighter text-emerald-600">AGROEDU CONTROL</h1>
+               <h1 className="text-xl font-black uppercase italic tracking-tighter text-emerald-600">AGROBOT CONTROL</h1>
             </div>
 
             <div className="flex items-center gap-4">
