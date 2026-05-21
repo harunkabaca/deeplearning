@@ -7,6 +7,10 @@ from app.models.schemas import LoginCredentials, MoveRequest
 from app.services.agroedu_service import agroedu_manager
 from app.core.config import settings
 from app.core.database import get_db_connection, hash_password
+from app.services.ai_vision import vision_detector
+from app.services.ai_cognition import cognition_agent
+from app.services.ai_patrol import patrol_agent
+import json
 
 router = APIRouter()
 
@@ -819,7 +823,10 @@ def get_images(device_id: int = Depends(get_current_device_id)):
             images_list.append({
                 "id": r["id"],
                 "name": r["name"],
-                "url": r["url"]
+                "url": r["url"],
+                "analysis_result": r["analysis_result"] if "analysis_result" in r.keys() else None,
+                "confidence_score": r["confidence_score"] if "confidence_score" in r.keys() else None,
+                "treatment_sequence_id": r["treatment_sequence_id"] if "treatment_sequence_id" in r.keys() else None
             })
         return images_list
     except Exception as e:
@@ -867,5 +874,262 @@ def delete_log(log_id: int, device_id: int = Depends(get_current_device_id)):
         conn.commit()
         conn.close()
         return {"status": "success", "message": f"Log {log_id} deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.post("/api/images/{image_id}/analyze")
+def analyze_image(image_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM images WHERE id = ? AND device_id = ?", (image_id, device_id))
+        row = cursor.fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(404, "Image not found")
+        
+        # Yapay Zeka servisini çağır (Vision)
+        result = vision_detector.analyze_image(image_id, row["url"])
+        
+        # Eğer bir hastalık tespit edildiyse LLM (Cognition) servisine yolla
+        treatment_seq_id = row["treatment_sequence_id"] if "treatment_sequence_id" in row.keys() else None
+        
+        if result["analysis_result"]:
+            # LLM reçete üretiyor
+            prescription = cognition_agent.generate_treatment_sequence(result["analysis_result"])
+            
+            # Reçeteyi sequences tablosuna kaydet
+            body_str = json.dumps(prescription["body"])
+            cursor.execute("""
+                INSERT INTO sequences (device_id, name, color, body)
+                VALUES (?, ?, ?, ?)
+            """, (device_id, prescription["name"], prescription["color"], body_str))
+            treatment_seq_id = cursor.lastrowid
+        
+        # Veritabanını güncelle
+        cursor.execute(
+            "UPDATE images SET analysis_result = ?, confidence_score = ?, treatment_sequence_id = ? WHERE id = ?",
+            (result["analysis_result"], result["confidence_score"], treatment_seq_id, image_id)
+        )
+        conn.commit()
+        
+        # Güncel halini çek
+        cursor.execute("SELECT * FROM images WHERE id = ? AND device_id = ?", (image_id, device_id))
+        updated_row = cursor.fetchone()
+        conn.close()
+        
+        return {
+            "id": updated_row["id"],
+            "name": updated_row["name"],
+            "url": updated_row["url"],
+            "analysis_result": updated_row["analysis_result"],
+            "confidence_score": updated_row["confidence_score"],
+            "treatment_sequence_id": updated_row["treatment_sequence_id"] if "treatment_sequence_id" in updated_row.keys() else None
+        }
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+# ----------------- TOOLS -----------------
+@router.get("/api/tools")
+def get_tools(device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM tools WHERE device_id = ?", (device_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        
+        tools_list = []
+        for r in rows:
+            tools_list.append({
+                "id": r["id"],
+                "name": r["name"],
+                "x": r["x"],
+                "y": r["y"],
+                "z": r["z"]
+            })
+        return tools_list
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.delete("/api/tools/{tool_id}")
+def delete_tool(tool_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM tools WHERE id = ? AND device_id = ?", (tool_id, device_id))
+        conn.commit()
+        conn.close()
+        return {"status": "success", "message": f"Tool {tool_id} deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+# ----------------- SENSORS -----------------
+@router.get("/api/sensors")
+def get_sensors(device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM sensors WHERE device_id = ?", (device_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        
+        sensors_list = []
+        for r in rows:
+            sensors_list.append({
+                "id": r["id"],
+                "name": r["name"],
+                "x": r["x"],
+                "y": r["y"],
+                "z": r["z"]
+            })
+        return sensors_list
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.delete("/api/sensors/{sensor_id}")
+def delete_sensor(sensor_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM sensors WHERE id = ? AND device_id = ?", (sensor_id, device_id))
+        conn.commit()
+        conn.close()
+        return {"status": "success", "message": f"Sensor {sensor_id} deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+# ----------------- IMAGES -----------------
+@router.get("/api/images")
+def get_images(device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM images WHERE device_id = ?", (device_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        
+        images_list = []
+        for r in rows:
+            images_list.append({
+                "id": r["id"],
+                "name": r["name"],
+                "url": r["url"],
+                "analysis_result": r["analysis_result"] if "analysis_result" in r.keys() else None,
+                "confidence_score": r["confidence_score"] if "confidence_score" in r.keys() else None,
+                "treatment_sequence_id": r["treatment_sequence_id"] if "treatment_sequence_id" in r.keys() else None
+            })
+        return images_list
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.delete("/api/images/{image_id}")
+def delete_image(image_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM images WHERE id = ? AND device_id = ?", (image_id, device_id))
+        conn.commit()
+        conn.close()
+        return {"status": "success", "message": f"Image {image_id} deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+# ----------------- LOGS -----------------
+@router.get("/api/logs")
+def get_logs(device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM logs WHERE device_id = ?", (device_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        
+        logs_list = []
+        for r in rows:
+            logs_list.append({
+                "id": r["id"],
+                "name": r["name"],
+                "created_at": r["created_at"]
+            })
+        return logs_list
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.delete("/api/logs/{log_id}")
+def delete_log(log_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM logs WHERE id = ? AND device_id = ?", (log_id, device_id))
+        conn.commit()
+        conn.close()
+        return {"status": "success", "message": f"Log {log_id} deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.post("/api/images/{image_id}/analyze")
+def analyze_image(image_id: int, device_id: int = Depends(get_current_device_id)):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM images WHERE id = ? AND device_id = ?", (image_id, device_id))
+        row = cursor.fetchone()
+        if not row:
+            conn.close()
+            raise HTTPException(404, "Image not found")
+        
+        # Yapay Zeka servisini çağır (Vision)
+        result = vision_detector.analyze_image(image_id, row["url"])
+        
+        # Eğer bir hastalık tespit edildiyse LLM (Cognition) servisine yolla
+        treatment_seq_id = row["treatment_sequence_id"] if "treatment_sequence_id" in row.keys() else None
+        
+        if result["analysis_result"]:
+            # LLM reçete üretiyor
+            prescription = cognition_agent.generate_treatment_sequence(result["analysis_result"])
+            
+            # Reçeteyi sequences tablosuna kaydet
+            body_str = json.dumps(prescription["body"])
+            cursor.execute("""
+                INSERT INTO sequences (device_id, name, color, body)
+                VALUES (?, ?, ?, ?)
+            """, (device_id, prescription["name"], prescription["color"], body_str))
+            treatment_seq_id = cursor.lastrowid
+        
+        # Veritabanını güncelle
+        cursor.execute(
+            "UPDATE images SET analysis_result = ?, confidence_score = ?, treatment_sequence_id = ? WHERE id = ?",
+            (result["analysis_result"], result["confidence_score"], treatment_seq_id, image_id)
+        )
+        conn.commit()
+        
+        # Güncel halini çek
+        cursor.execute("SELECT * FROM images WHERE id = ? AND device_id = ?", (image_id, device_id))
+        updated_row = cursor.fetchone()
+        conn.close()
+        
+        return {
+            "id": updated_row["id"],
+            "name": updated_row["name"],
+            "url": updated_row["url"],
+            "analysis_result": updated_row["analysis_result"],
+            "confidence_score": updated_row["confidence_score"],
+            "treatment_sequence_id": updated_row["treatment_sequence_id"] if "treatment_sequence_id" in updated_row.keys() else None
+        }
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+@router.post("/api/patrol/start")
+def start_autonomous_patrol(device_id: int = Depends(get_current_device_id)):
+    import subprocess
+    import sys
+    try:
+        subprocess.Popen([sys.executable, "edge_worker.py"])
+        return {"status": "success", "message": "Otonom tarama donanım döngüsünde başlatıldı! Robot harekete geçti."}
     except Exception as e:
         raise HTTPException(500, str(e))

@@ -1043,7 +1043,7 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
 
       {selectedPoint && (
         <div 
-          className={`absolute top-0 right-0 h-full w-80 shadow-2xl z-[9999] flex flex-col border-l transition-all duration-300 animate-in slide-in-from-right ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-green-50/95 backdrop-blur-sm border-green-100'}`}
+          className={`absolute top-0 ${activePanel ? 'right-[350px]' : 'right-0'} h-full w-80 shadow-2xl z-[9999] flex flex-col border-l transition-all duration-300 animate-in slide-in-from-right ${isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-green-50/95 backdrop-blur-sm border-green-100'}`}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}

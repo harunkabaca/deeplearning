@@ -4,3 +4,5 @@ requests
 paho-mqtt
 PyJWT
 psycopg2-binary
+ultralytics
+opencv-python-headless

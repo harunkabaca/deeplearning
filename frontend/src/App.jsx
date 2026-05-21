@@ -294,6 +294,22 @@ function App() {
                   {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
                </button>
 
+               <button 
+                  onClick={async () => {
+                     try {
+                        const res = await axios.post(`${API_BASE}/api/patrol/start`, {}, { headers: { Authorization: `Bearer ${jwtToken}` } });
+                        if(res.data.status === 'success') {
+                           alert('Otonom Tarama Tamamlandı! Fotoğraflar sekmesini kontrol edin. 🚜📸');
+                        } else {
+                           alert(`Hata: ${res.data.message}`);
+                        }
+                     } catch (err) { alert(`Hata: ${err.message}`); }
+                  }} 
+                  className="px-6 py-3 bg-blue-600 text-white rounded-2xl font-black text-sm hover:bg-blue-500 hover:-translate-y-0.5 active:scale-95 transition-all shadow-[0_10px_20px_-5px_rgba(37,99,235,0.5)] flex items-center gap-2"
+               >
+                  <Camera size={18} /> Otonom Tarama
+               </button>
+
                <button onClick={() => axios.post(`${API_BASE}/control/stop`).then(() => addLog(t.estop)).catch(() => addLog("E-Stop Hata"))} className="px-8 py-3 bg-red-600 text-white rounded-2xl font-black text-sm hover:bg-red-500 hover:-translate-y-0.5 active:scale-95 transition-all shadow-[0_10px_20px_-5px_rgba(220,38,38,0.5)]">{t.estop}</button>
             </div>
          </header>

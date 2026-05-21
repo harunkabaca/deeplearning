@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { X, Loader2, Plus, Calendar as CalendarIcon, Save, Trash2, Play, Settings2 } from 'lucide-react';
+import { X, Loader2, Plus, Calendar as CalendarIcon, Save, Trash2, Play, Settings2, Scan } from 'lucide-react';
 import { CLOUD_URL, API_BASE } from '../config';
 import SequenceEditor from './SequenceEditor';
 
@@ -113,7 +113,15 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
       .finally(() => setLoading(false));
   }, [token, endpoint, filterParam]);
 
-  useEffect(() => { if (isOpen) fetchData(); }, [isOpen, fetchData]);
+  useEffect(() => { 
+    if (isOpen) {
+      fetchData(); 
+    } else {
+      setEditingItem(null);
+      setIsAdding(false);
+      setExpandedId(null);
+    }
+  }, [isOpen, fetchData]);
 
   const handleDelete = async (id) => {
     if (!window.confirm("Bu kaydı silmek istediğinizden emin misiniz?")) return;
@@ -152,9 +160,27 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     if (!item.body || item.body.length === 0) { alert("Bu komut boş!"); return; }
     const url = `${API_BASE}/control/execute_sequence/${item.id}`;
     try {
-      await axios.post(url);
+      await axios.post(url, {}, { headers: { Authorization: `Bearer ${token}` } });
       alert('Komut robot kuyruğuna gönderildi! 🚀');
     } catch (err) { alert(`Hata: ${err.message}`); }
+  };
+
+  const handleRunTreatment = async (sequenceId) => {
+    try {
+      await axios.post(`${API_BASE}/control/execute_sequence/${sequenceId}`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      alert('AI Tedavi reçetesi robota gönderildi! 🚀');
+    } catch (err) { alert(`Hata: ${err.message}`); }
+  };
+
+  const handleAnalyzeImage = async (item) => {
+    setLoading(true);
+    try {
+      await axios.post(`${CLOUD_URL}/api/images/${item.id}/analyze`, {}, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchData(); // Refresh data to get the new analysis
+    } catch (err) {
+      alert(`Analiz hatası: ${err.message}`);
+      setLoading(false);
+    }
   };
 
   const renderCard = (item, index) => {
@@ -198,6 +224,43 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
       );
     }
 
+    if (endpoint === '/api/images') {
+      return (
+        <div key={item.id || index} className="group bg-slate-900 p-2 rounded-[24px] border border-slate-700 flex flex-col gap-2 shadow-lg relative overflow-hidden h-[240px]">
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent z-10" />
+          <img src={item.url || 'https://images.unsplash.com/photo-1591857177580-dc82b9ac4e1e?auto=format&fit=crop&w=400&q=80'} alt="plant" className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-500" />
+          
+          <button onClick={() => handleDelete(item.id)} className="absolute top-4 right-4 p-2 bg-black/40 backdrop-blur-md text-white/50 hover:text-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-all z-20"><Trash2 size={14} /></button>
+          
+          <div className="mt-auto relative z-20 p-4">
+            <h4 className="font-black text-white text-sm truncate uppercase tracking-tight drop-shadow-md mb-2">{itemName}</h4>
+            
+            {item.analysis_result ? (
+              <div className="flex flex-col gap-1 bg-black/60 backdrop-blur-md p-3 rounded-xl border border-white/10">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">TEŞHİS</span>
+                  <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg ${item.analysis_result.includes('Healthy') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>{item.analysis_result}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">GÜVEN</span>
+                  <span className="text-[10px] font-black text-white">{item.confidence_score}%</span>
+                </div>
+                {item.treatment_sequence_id && !item.analysis_result.includes('Healthy') && (
+                  <button onClick={() => handleRunTreatment(item.treatment_sequence_id)} className="mt-2 w-full bg-blue-500/90 hover:bg-blue-400 text-white py-2 rounded-lg font-black text-[9px] uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-1">
+                    💊 Tedaviyi Uygula
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button onClick={() => handleAnalyzeImage(item)} className="w-full bg-emerald-500/90 backdrop-blur-md text-white py-3 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-emerald-400 transition-all flex items-center justify-center gap-2 shadow-lg">
+                <Scan size={14} /> Yapay Zeka Analizi
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
     const hasCoords = item.x !== undefined || item.y !== undefined || item.z !== undefined;
     return (
       <div key={item.id || index} className="group bg-white p-5 rounded-[24px] border border-slate-100 flex flex-col gap-3 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all relative">
@@ -233,7 +296,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
             </div>
           </div>
           <div className="flex items-center gap-4">
-            {!loading && (
+            {!loading && endpoint === '/api/sequences' && (
               <button onClick={() => setIsAdding(true)} className="bg-emerald-500 text-white px-8 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-emerald-600 transition shadow-lg shadow-emerald-500/30">
                 <Plus size={20} /> {t.addSequence || 'Yeni Ekle'}
               </button>

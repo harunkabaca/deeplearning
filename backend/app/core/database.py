@@ -244,7 +244,11 @@ def init_db():
         device_id INTEGER DEFAULT 1,
         name TEXT NOT NULL,
         url TEXT,
-        FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE
+        analysis_result TEXT,
+        confidence_score REAL,
+        treatment_sequence_id INTEGER,
+        FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE,
+        FOREIGN KEY (treatment_sequence_id) REFERENCES sequences(id) ON DELETE SET NULL
     )
     """)
 
@@ -279,6 +283,43 @@ def init_db():
                     conn.rollback()
                 except Exception:
                     pass
+
+    # AI Analizi İçin images Tablosu Göçü
+    try:
+        cursor.execute("SELECT analysis_result FROM images LIMIT 1")
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        try:
+            print("🛠️ [DB GÖÇÜ] images tablosuna AI kolonlari ekleniyor...")
+            cursor.execute("ALTER TABLE images ADD COLUMN analysis_result TEXT")
+            cursor.execute("ALTER TABLE images ADD COLUMN confidence_score REAL")
+            conn.commit()
+        except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+
+    # AI Cognition İçin images Tablosuna treatment_sequence_id Göçü
+    try:
+        cursor.execute("SELECT treatment_sequence_id FROM images LIMIT 1")
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        try:
+            print("🛠️ [DB GÖÇÜ] images tablosuna treatment_sequence_id kolonu ekleniyor...")
+            cursor.execute("ALTER TABLE images ADD COLUMN treatment_sequence_id INTEGER REFERENCES sequences(id) ON DELETE SET NULL")
+            conn.commit()
+        except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
 
     conn.commit()
     conn.close()
