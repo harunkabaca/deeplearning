@@ -5,7 +5,7 @@ import { API_BASE, CLOUD_URL } from './config';
 import GenericResourceModal from './components/GenericResourceModal';
 import {
    Menu, X, Map as MapIcon, Leaf, Wrench, Calendar, Camera,
-   Sprout, Globe, ChevronDown, Sun, Moon, Settings, MessageSquare, Activity, List, Zap, LogOut, Home, Target
+   Sprout, Globe, ChevronDown, Sun, Moon, Settings, MessageSquare, Activity, List, Zap, LogOut, Home, Target, Eye, EyeOff
 } from 'lucide-react';
 import { translations } from './translations';
 import WeedsPanel from './components/Panels/WeedsPanel';
@@ -22,8 +22,10 @@ function App() {
 
    const [email, setEmail] = useState('');
    const [password, setPassword] = useState('');
+   const [showPassword, setShowPassword] = useState(false);
    const [isLoggedIn, setIsLoggedIn] = useState(false);
-   const [status, setStatus] = useState(t.loggingIn);
+   const [status, setStatus] = useState('');
+   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
    const [manualCoords, setManualCoords] = useState({ x: 0, y: 0, z: 0 });
    const [realCoords, setRealCoords] = useState({ x: 0, y: 0, z: 0 });
@@ -36,9 +38,19 @@ function App() {
 
    const [isMenuOpen, setIsMenuOpen] = useState(false);
    const [jwtToken, setJwtToken] = useState(null);
+   const [deviceSerial, setDeviceSerial] = useState('');
    const [activeModal, setActiveModal] = useState({ isOpen: false, title: '', endpoint: '', filterParam: null });
    const [activePanel, setActivePanel] = useState(null);
    const [refreshTwin, setRefreshTwin] = useState(0);
+
+   // Axios Authorization Başlığı Senkronizasyonu
+   useEffect(() => {
+      if (jwtToken) {
+         axios.defaults.headers.common['Authorization'] = `Bearer ${jwtToken}`;
+      } else {
+         delete axios.defaults.headers.common['Authorization'];
+      }
+   }, [jwtToken]);
 
    const openModal = (title, endpoint, filterParam = null) => {
       if (!isLoggedIn) return;
@@ -153,15 +165,26 @@ function App() {
 
    const handleLogin = async (e) => {
       e.preventDefault();
+      setIsLoggingIn(true);
       setStatus(t.loggingIn);
       try {
          const response = await axios.post(`${API_BASE}/login`, { email: email.trim(), password });
          if (response.data.token) {
             setIsLoggedIn(true);
             setJwtToken(response.data.token.encoded);
+            setDeviceSerial(response.data.token.unencoded?.bot || 'device_agrobot_1');
             addLog(t.botOnline);
          }
-      } catch (error) { setStatus(t.loginError); }
+      } catch (error) { 
+         const errDetail = error.response?.data?.detail;
+         if (errDetail === "invalid") {
+            setStatus(t.invalidCredentials);
+         } else {
+            setStatus(t.loginError); 
+         }
+      } finally {
+         setIsLoggingIn(false);
+      }
    };
 
    const c_bg = isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-white';
@@ -183,9 +206,42 @@ function App() {
                </div>
                <div className="flex flex-col gap-1">
                   <label className="text-[10px] font-black text-slate-400 ml-2 uppercase">{t.passwordLabel}</label>
-                  <input type="password" placeholder={t.passwordPlaceholder} className={`p-5 rounded-2xl outline-none border ${isDarkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-transparent'}`} onChange={(e) => setPassword(e.target.value)} required />
+                  <div className="relative flex items-center">
+                     <input 
+                        type={showPassword ? "text" : "password"} 
+                        placeholder={t.passwordPlaceholder} 
+                        className={`p-5 pr-14 rounded-2xl outline-none border w-full ${isDarkMode ? 'bg-slate-800 border-slate-700 text-white' : 'bg-slate-50 border-transparent text-slate-800'}`} 
+                        onChange={(e) => setPassword(e.target.value)} 
+                        required 
+                     />
+                     <button 
+                        type="button" 
+                        onClick={() => setShowPassword(!showPassword)} 
+                        className={`absolute right-4 p-2 rounded-xl transition-all ${isDarkMode ? 'text-slate-400 hover:text-white hover:bg-slate-700/50' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                     >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                     </button>
+                  </div>
                </div>
-                <button type="submit" className="bg-emerald-500 text-white font-black p-5 rounded-3xl hover:bg-emerald-400 hover:-translate-y-1 active:scale-95 transition-all shadow-[0_20px_40px_-10px_rgba(16,185,129,0.4)] uppercase mt-4">{t.startSystem}</button>
+                {status && status !== t.loggingIn && (
+                   <div className="p-4 rounded-2xl text-center text-xs font-bold leading-relaxed border bg-red-500/10 border-red-500/20 text-red-400 animate-pulse mt-2">
+                      {status}
+                   </div>
+                )}
+                <button 
+                   type="submit" 
+                   disabled={isLoggingIn}
+                   className="bg-emerald-500 text-white font-black p-5 rounded-3xl hover:bg-emerald-400 hover:-translate-y-1 active:scale-95 transition-all shadow-[0_20px_40px_-10px_rgba(16,185,129,0.4)] uppercase mt-4 flex items-center justify-center gap-3 disabled:opacity-75 disabled:cursor-not-allowed"
+                >
+                   {isLoggingIn ? (
+                      <>
+                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                         {lang === 'tr' ? 'BAĞLANILIYOR...' : lang === 'de' ? 'VERBINDUNG...' : 'CONNECTING...'}
+                      </>
+                   ) : (
+                      t.startSystem
+                   )}
+                </button>
              </form>
              <div className="mt-8 pt-8 border-t border-slate-100 flex justify-center">
                 <div className="relative">
@@ -218,7 +274,18 @@ function App() {
                <button onClick={() => setIsMenuOpen(true)} className={`p-4 rounded-2xl transition-all ${c_inner} text-emerald-600`}>
                   <Menu size={24} />
                </button>
-               <h1 className="text-xl font-black uppercase italic tracking-tighter text-emerald-600">AGROBOT CONTROL</h1>
+               <div className="flex flex-col">
+                  <h1 className="text-xl font-black uppercase italic tracking-tighter text-emerald-600 leading-none">AGROBOT CONTROL</h1>
+                  {deviceSerial && (
+                     <div className="flex items-center gap-2 mt-1.5 ml-0.5">
+                        <span className="relative flex h-2 w-2">
+                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                        </span>
+                        <span className="text-[9px] font-black tracking-widest text-emerald-500/80 uppercase font-mono">{deviceSerial}</span>
+                     </div>
+                  )}
+               </div>
             </div>
 
             <div className="flex items-center gap-4">
@@ -234,7 +301,7 @@ function App() {
          {/* TOP CARDS */}
          <div className="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
             {[
-               { i: MapIcon, t: t.designer, d: t.mapPlants, bg: 'bg-emerald-500/10', txt: 'text-emerald-500', action: () => setRefreshTwin(prev => prev + 1) },
+               { i: MapIcon, t: t.designer, d: t.mapPlants, bg: 'bg-emerald-500/10', txt: 'text-emerald-500', action: () => setActivePanel('designer') },
                { i: Leaf, t: t.plants, d: t.resources, bg: 'bg-emerald-500/10', txt: 'text-emerald-500', action: () => setActivePanel('plants') },
                { i: List, t: t.sequences, d: t.automation, bg: 'bg-orange-500/10', txt: 'text-orange-500', action: () => openModal(t.sequences, '/api/sequences') },
                { i: Calendar, t: t.regimens, d: t.schedules, bg: 'bg-indigo-500/10', txt: 'text-indigo-500', action: () => openModal(t.regimens, '/api/regimens') },
@@ -311,7 +378,18 @@ function App() {
             {/* SAĞ KOLON - 3D VE PRECISE */}
             <div className="lg:col-span-2 flex flex-col gap-6">
                <div className={`h-[600px] bg-slate-900 rounded-[40px] overflow-hidden shadow-2xl relative border-4 ${isDarkMode ? 'border-slate-700' : 'border-white'}`}>
-                  <AgroEduVisualizer coords={realCoords} waterActive={waterActive} token={jwtToken} refreshTrigger={refreshTwin} onGo={handleAbsoluteMove} activePanel={activePanel} onPanelClose={() => setActivePanel(null)} t={t} isDarkMode={isDarkMode} />
+                  <AgroEduVisualizer 
+                     coords={realCoords} 
+                     waterActive={waterActive} 
+                     token={jwtToken} 
+                     refreshTrigger={refreshTwin} 
+                     onRefresh={() => setRefreshTwin(prev => prev + 1)}
+                     onGo={handleAbsoluteMove} 
+                     activePanel={activePanel} 
+                     onPanelClose={() => setActivePanel(null)} 
+                     t={t} 
+                     isDarkMode={isDarkMode} 
+                  />
                </div>
 
                <div className={`p-8 rounded-[40px] border shadow-sm ${c_bg}`}>

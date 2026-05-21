@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Leaf, Sprout, Plus, Trash2, Search, RefreshCw } from 'lucide-react';
+import { CLOUD_URL } from '../config';
 
 export default function ResourceManager({ token, currentCoords, onUpdate, isDarkMode }) {
   const [activeTab, setActiveTab] = useState('plants'); // 'plants' or 'weeds'
@@ -17,7 +18,7 @@ export default function ResourceManager({ token, currentCoords, onUpdate, isDark
     if (!token) return;
     setLoading(true);
     try {
-      const res = await axios.get("https://my.farmbot.io/api/points", {
+      const res = await axios.get(`${CLOUD_URL}/api/points`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const type = activeTab === 'plants' ? 'Plant' : 'Weed';
@@ -42,7 +43,7 @@ export default function ResourceManager({ token, currentCoords, onUpdate, isDark
   const handleDelete = async (id) => {
     if (!window.confirm("Silmek istediğinize emin misiniz?")) return;
     try {
-      await axios.delete(`https://my.farmbot.io/api/points/${id}`, {
+      await axios.delete(`${CLOUD_URL}/api/points/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setData(prev => prev.filter(p => p.id !== id));
@@ -66,7 +67,7 @@ export default function ResourceManager({ token, currentCoords, onUpdate, isDark
       };
       if (isPlant) payload.openfarm_slug = newItem.slug;
 
-      const res = await axios.post("https://my.farmbot.io/api/points", payload, {
+      const res = await axios.post(`${CLOUD_URL}/api/points`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setData(prev => [res.data, ...prev]);

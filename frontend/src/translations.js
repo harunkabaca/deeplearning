@@ -7,6 +7,7 @@ export const translations = {
     startSystem: "Sistemi Başlat",
     loggingIn: "AgroBot bulut sunucusuna bağlanılıyor...",
     loginError: "Giriş Başarısız! Lütfen bilgilerinizi kontrol edin. 🔴",
+    invalidCredentials: "E-posta veya şifre geçersiz! 🔴",
 
     // Menü ve Navigasyon (Hamburger)
     menu: "ANA MENÜ",
@@ -120,6 +121,7 @@ export const translations = {
     startSystem: "Start System",
     loggingIn: "Connecting to AgroBot Cloud...",
     loginError: "Login Failed! Please check your credentials. 🔴",
+    invalidCredentials: "Invalid email or password! 🔴",
 
     menu: "MAIN MENU",
     designer: "Farm Designer",
@@ -225,6 +227,7 @@ export const translations = {
     startSystem: "System Starten",
     loggingIn: "Verbindung zur AgroBot-Cloud...",
     loginError: "Anmeldung fehlgeschlagen! Bitte Daten prüfen. 🔴",
+    invalidCredentials: "Ungültige E-Mail-Adresse oder Passwort! 🔴",
 
     menu: "HAUPTMENÜ",
     designer: "Farm-Designer",

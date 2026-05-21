@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Plus, Trash2, Search, Leaf, Sprout, ChevronDown, ChevronUp } from 'lucide-react';
+import { CLOUD_URL } from '../config';
 
 export default function ResourceList({ type, token, currentCoords, onUpdate, isDarkMode }) {
   const [items, setItems] = useState([]);
@@ -19,7 +20,7 @@ export default function ResourceList({ type, token, currentCoords, onUpdate, isD
     if (!token) return;
     setLoading(true);
     try {
-      const res = await axios.get("https://my.farmbot.io/api/points", {
+      const res = await axios.get(`${CLOUD_URL}/api/points`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setItems(res.data.filter(p => p.pointer_type === type).reverse());
@@ -43,7 +44,7 @@ export default function ResourceList({ type, token, currentCoords, onUpdate, isD
   const handleDelete = async (id) => {
     if (!window.confirm("Silmek istediğinize emin misiniz?")) return;
     try {
-      await axios.delete(`https://my.farmbot.io/api/points/${id}`, {
+      await axios.delete(`${CLOUD_URL}/api/points/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setItems(prev => prev.filter(p => p.id !== id));
@@ -66,7 +67,7 @@ export default function ResourceList({ type, token, currentCoords, onUpdate, isD
       };
       if (isPlant) payload.openfarm_slug = newItem.slug;
 
-      const res = await axios.post("https://my.farmbot.io/api/points", payload, {
+      const res = await axios.post(`${CLOUD_URL}/api/points`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setItems(prev => [res.data, ...prev]);

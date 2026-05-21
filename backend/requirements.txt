@@ -3,3 +3,4 @@ uvicorn
 requests
 paho-mqtt
 PyJWT
+psycopg2-binary

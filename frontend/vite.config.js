@@ -21,5 +21,23 @@ export default defineConfig({
     },
     host: true, // Docker içinden erişim için zorunlu
     strictPort: true,
+    proxy: {
+      '/api': {
+        target: 'http://backend:8000',
+        changeOrigin: true,
+      },
+      '/bot': {
+        target: 'http://backend:8000',
+        changeOrigin: true,
+      },
+      '/move': {
+        target: 'http://backend:8000',
+        changeOrigin: true,
+      },
+      '/login': {
+        target: 'http://backend:8000',
+        changeOrigin: true,
+      },
+    }
   },
 })

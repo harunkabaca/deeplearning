@@ -1,4 +1,17 @@
 services:
+  db:
+    image: postgres:15-alpine
+    container_name: agrobot_db
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=agrobot
+      - POSTGRES_USER=agrobot
+      - POSTGRES_PASSWORD=supergizlisifre
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
   backend:
     build: ./backend
     ports:
@@ -8,6 +21,9 @@ services:
     environment:
       - MQTT_BROKER=mqtt.farm.bot
       - MQTT_PORT=443
+      - DATABASE_URL=postgresql://agrobot:supergizlisifre@db:5432/agrobot
+    depends_on:
+      - db
 
   frontend:
     build: ./frontend
@@ -18,3 +34,6 @@ services:
       - /app/node_modules # BU SATIRI EKLE (Anonim volume trick)
     depends_on:
       - backend
+
+volumes:
+  postgres_data:

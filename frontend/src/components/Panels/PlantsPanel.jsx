@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { X, Search, Trash2, Plus, Leaf } from 'lucide-react';
+import { CLOUD_URL } from '../../config';
 
 export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, currentCoords, isFloating = false, t, onPlantSelect }) {
   const [plants, setPlants] = useState([]);
@@ -13,7 +14,7 @@ export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, c
     if (!token) return;
     setLoading(true);
     try {
-      const res = await axios.get("https://my.farmbot.io/api/points", {
+      const res = await axios.get(`${CLOUD_URL}/api/points`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setPlants(res.data.filter(p => p.pointer_type === 'Plant'));
@@ -48,7 +49,7 @@ export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, c
   const handleDelete = async (id) => {
     if (!window.confirm(t.deleteConfirm)) return;
     try {
-      await axios.delete(`https://my.farmbot.io/api/points/${id}`, {
+      await axios.delete(`${CLOUD_URL}/api/points/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setPlants(prev => prev.filter(p => p.id !== id));
@@ -70,7 +71,7 @@ export default function PlantsPanel({ isOpen, onClose, token, onPlantsChanged, c
         z: Number(newPlant.z),
         radius: 50
       };
-      const res = await axios.post("https://my.farmbot.io/api/points", payload, {
+      const res = await axios.post(`${CLOUD_URL}/api/points`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setPlants(prev => [res.data, ...prev]);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { X, Search, Trash2, Plus } from 'lucide-react';
+import { CLOUD_URL } from '../../config';
 
 export default function WeedsPanel({ isOpen, onClose, token, onWeedsChanged, currentCoords, isFloating = false, t }) {
   const [weeds, setWeeds] = useState([]);
@@ -13,7 +14,7 @@ export default function WeedsPanel({ isOpen, onClose, token, onWeedsChanged, cur
     if (!token) return;
     setLoading(true);
     try {
-      const res = await axios.get("https://my.farmbot.io/api/points", {
+      const res = await axios.get(`${CLOUD_URL}/api/points`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setWeeds(res.data.filter(p => p.pointer_type === 'Weed'));
@@ -36,7 +37,7 @@ export default function WeedsPanel({ isOpen, onClose, token, onWeedsChanged, cur
   const handleDelete = async (id) => {
     if (!window.confirm(t.deleteConfirm)) return;
     try {
-      await axios.delete(`https://my.farmbot.io/api/points/${id}`, {
+      await axios.delete(`${CLOUD_URL}/api/points/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setWeeds(prev => prev.filter(w => w.id !== id));
@@ -58,7 +59,7 @@ export default function WeedsPanel({ isOpen, onClose, token, onWeedsChanged, cur
         radius: 35
       };
       // Wait, let's keep it simple and just use the newWeed state
-      const res = await axios.post("https://my.farmbot.io/api/points", {
+      const res = await axios.post(`${CLOUD_URL}/api/points`, {
         pointer_type: 'Weed',
         name: newWeed.name || t.weeds,
         x: Number(newWeed.x),

@@ -20,8 +20,9 @@ import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import axios from "axios";
 import PlantsPanel from './Panels/PlantsPanel';
 import WeedsPanel from './Panels/WeedsPanel';
+import DesignerPanel from './Panels/DesignerPanel';
 import { CLOUD_URL } from '../config';
-import { X, Leaf } from 'lucide-react';
+import { X, Leaf, Target } from 'lucide-react';
 
 // ERROR BOUNDARY
 class ErrorBoundary extends React.Component {
@@ -483,17 +484,13 @@ function BotAssembly({ svgShapes, waterActive }) {
 
   const WaterParticles = () => {
     const groupRef = useRef();
-    const particlesRef = useRef([]);
+    const particlesRef = useRef(Array.from({ length: 30 }, () => ({
+      offset: Math.random() * Math.PI * 2,
+      speed: 0.5 + Math.random() * 1.5,
+      radius: 2 + Math.random() * 8,
+      y: Math.random() * 300,
+    })));
     const timer = useMemo(() => new SimpleTimer(), []);
-
-    useEffect(() => {
-      particlesRef.current = Array.from({ length: 30 }, () => ({
-        offset: Math.random() * Math.PI * 2,
-        speed: 0.5 + Math.random() * 1.5,
-        radius: 2 + Math.random() * 8,
-        y: Math.random() * 300,
-      }));
-    }, []);
 
     useFrame(() => {
       if (!groupRef.current || !waterActive) return;
@@ -501,6 +498,7 @@ function BotAssembly({ svgShapes, waterActive }) {
       const delta = timer.getDelta();
       groupRef.current.children.forEach((child, i) => {
         const p = particlesRef.current[i];
+        if (!p) return;
         p.y += delta * p.speed * 400;
         if (p.y > 300) p.y = 0;
         const angle = p.offset + p.y * 0.02;
@@ -636,16 +634,15 @@ function AgroEduScene({ botX, botY, botZ, waterActive, token, onSelectPoint, ref
   const centerX = 0;
   const centerY = BYO;
 
+  const clickTrackerRef = React.useRef({ lastTime: 0, clickCount: 0 });
+
   const handleGroundClick = (e) => {
-    if (!isMoveToMode || !onGo) return;
     e.stopPropagation();
     
     // Calculate world coordinates from the intersection point
     const { x, y } = e.point;
     
     // Transform Three.js world coordinates back to FarmBot coordinates (mm)
-    // Formula derived from TS(botX, BLO) + BXO: worldX = (x_fb - BLO/2) + BXO
-    // x_fb = (worldX - BXO) + BLO/2
     const fbX = Math.round((x - BXO) + BLO / 2);
     const fbY = Math.round((y - BYO) + BWO / 2);
     
@@ -653,8 +650,40 @@ function AgroEduScene({ botX, botY, botZ, waterActive, token, onSelectPoint, ref
     const clampedX = Math.max(0, Math.min(BLO, fbX));
     const clampedY = Math.max(0, Math.min(BWO, fbY));
 
-    console.log("Marked Position:", clampedX, clampedY, botZ);
-    setMarkedPosition({ x: clampedX, y: clampedY, z: botZ });
+    const now = Date.now();
+    const tracker = clickTrackerRef.current;
+
+    // Tıklamalar arası 400ms altındaysa sayacı arttır
+    if (now - tracker.lastTime < 400) {
+      tracker.clickCount += 1;
+    } else {
+      tracker.clickCount = 1;
+    }
+    tracker.lastTime = now;
+
+    if (tracker.clickCount === 1) {
+      // Tek Tıklama: Sadece gitme modundaysak noktayı işaretle
+      if (isMoveToMode) {
+        console.log("Marked Position (Single Click):", clampedX, clampedY, botZ);
+        setMarkedPosition({ x: clampedX, y: clampedY, z: botZ });
+      }
+    } else if (tracker.clickCount === 3) {
+      // ÜÇLÜ TIKLAMA: Doğrudan hızlı git! (Güvenli kısa yol)
+      if (onGo) {
+        const targetPos = { x: clampedX, y: clampedY, z: botZ };
+        console.log("🚀 Üçlü Tıklama Tetiklendi - Doğrudan Git:", clampedX, clampedY, botZ);
+        
+        setMarkedPosition(targetPos);
+        onGo(targetPos);
+        
+        // Hedef işaretçisini 2 saniye sonra otomatik kaldır
+        setTimeout(() => {
+          setMarkedPosition(null);
+        }, 2000);
+      }
+      // Sayacı sıfırla
+      tracker.clickCount = 0;
+    }
   };
 
   return (
@@ -799,7 +828,7 @@ function LoadingFallback() {
   );
 }
 
-export default function AgroEduVisualizer({ coords, waterActive = false, token, refreshTrigger, onGo, activePanel, onPanelClose, t, isDarkMode }) {
+export default function AgroEduVisualizer({ coords, waterActive = false, token, refreshTrigger, onRefresh, onGo, activePanel, onPanelClose, t, isDarkMode }) {
   const [bot, setBot] = useState({ x: 0, y: 0, z: 0 });
   const [selectedPoint, setSelectedPoint] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -808,7 +837,7 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
     if (!token || !selectedPoint) return;
     setIsSaving(true);
     try {
-      await axios.put(`https://my.farmbot.io/api/points/${selectedPoint.id}`, {
+      await axios.put(`${CLOUD_URL}/api/points/${selectedPoint.id}`, {
         x: Number(selectedPoint.x),
         y: Number(selectedPoint.y),
         z: Number(selectedPoint.z),
@@ -818,7 +847,10 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      // Optionally trigger a refresh or close panel
+      
+      // 3D Twin'i anında güncelle
+      if (onRefresh) onRefresh();
+      
       setSelectedPoint(null);
       if (onPanelClose) onPanelClose(); // If we want to refresh, the parent will handle it if we trigger something, but for now just closing is fine.
     } catch (err) {
@@ -852,6 +884,12 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
     }, 500);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (activePanel === 'designer') {
+      setIsMoveToMode(true);
+    }
+  }, [activePanel]);
 
   return (
     <div className="relative w-full h-full bg-slate-950 rounded-[32px] overflow-hidden shadow-2xl border border-slate-700/50">
@@ -890,6 +928,19 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
         {activePanel === 'weeds' && (
           <div className="absolute top-0 right-0 h-full w-[350px] z-20 animate-in slide-in-from-right duration-300">
             <WeedsPanel isOpen={true} onClose={onPanelClose} token={token} currentCoords={bot} isFloating={true} t={t} />
+          </div>
+        )}
+
+        {activePanel === 'designer' && (
+          <div className="absolute top-0 right-0 h-full w-[350px] z-20 animate-in slide-in-from-right duration-300">
+            <DesignerPanel 
+               isOpen={true} 
+               onClose={onPanelClose} 
+               token={token} 
+               currentCoords={markedPosition || { x: 0, y: 0, z: 0 }} 
+               t={t} 
+               onPlantsChanged={() => onRefresh && onRefresh()}
+            />
           </div>
         )}
       </ErrorBoundary>
