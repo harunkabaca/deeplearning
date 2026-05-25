@@ -88,9 +88,12 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
   const [error,       setError]       = useState(null);
   const [isAdding,    setIsAdding]    = useState(false);
   const [editingItem, setEditingItem] = useState(null);
-  const [isSubmitting,setIsSubmitting]= useState(false);
-  const [expandedId,  setExpandedId]  = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [expandedId, setExpandedId] = useState(null);
+  const [selectedImage, setSelectedImage] = useState(null);
   const [formData,    setFormData]    = useState({ start_time: '', executable_id: '', executable_type: 'Sequence' });
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
 
   const fetchData = useCallback(() => {
     if (!token || !endpoint) {
@@ -120,6 +123,8 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
       setEditingItem(null);
       setIsAdding(false);
       setExpandedId(null);
+      setSelectedIds([]);
+      setIsSelectionMode(false);
     }
   }, [isOpen, fetchData]);
 
@@ -128,7 +133,24 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
     try {
       await axios.delete(`${CLOUD_URL}${endpoint}/${id}`, { headers: { Authorization: `Bearer ${token}` } });
       fetchData();
+      setSelectedIds(prev => prev.filter(selectedId => selectedId !== id));
     } catch { alert(t.error); }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!window.confirm(`${selectedIds.length} adet kaydı silmek istediğinize emin misiniz?`)) return;
+    try {
+      setIsSubmitting(true);
+      await Promise.all(selectedIds.map(id => 
+        axios.delete(`${CLOUD_URL}${endpoint}/${id}`, { headers: { Authorization: `Bearer ${token}` } })
+      ));
+      setSelectedIds([]);
+      fetchData();
+    } catch (err) {
+      alert("Toplu silme işleminde bir hata oluştu!");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCreateSequence = async (preset) => {
@@ -188,11 +210,25 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
 
     if (endpoint === '/api/sequences') {
       const createdAt = new Date(item.created_at).toLocaleDateString('tr-TR');
+      const isSelected = selectedIds.includes(item.id);
       return (
         <div key={item.id || index} 
           onClick={() => setExpandedId(item.id)}
-          className="group bg-white px-5 py-3.5 rounded-[22px] border border-slate-100 flex items-center gap-4 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all cursor-pointer relative"
+          className={`group px-5 py-3.5 rounded-[22px] border flex items-center gap-4 shadow-sm hover:shadow-md transition-all cursor-pointer relative ${isSelected ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-100 hover:border-emerald-200'}`}
         >
+          {isSelectionMode && (
+            <div className="flex items-center justify-center z-10" onClick={(e) => e.stopPropagation()}>
+              <input 
+                type="checkbox" 
+                checked={isSelected}
+                onChange={(e) => {
+                  if (e.target.checked) setSelectedIds(prev => [...prev, item.id]);
+                  else setSelectedIds(prev => prev.filter(id => id !== item.id));
+                }}
+                className="w-5 h-5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
+              />
+            </div>
+          )}
           <div className={`w-2 h-8 rounded-full bg-${item.color || 'gray'}-400 flex-shrink-0`} />
           <div className="flex-1 min-w-0">
             <h4 className="font-black text-slate-800 text-sm truncate uppercase tracking-tight">{itemName}</h4>
@@ -226,11 +262,13 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
 
     if (endpoint === '/api/images') {
       return (
-        <div key={item.id || index} className="group bg-slate-900 p-2 rounded-[24px] border border-slate-700 flex flex-col gap-2 shadow-lg relative overflow-hidden h-[240px]">
+        <div key={item.id || index} 
+             onClick={() => setSelectedImage(item)}
+             className="group bg-slate-900 p-2 rounded-[24px] border border-slate-700 flex flex-col gap-2 shadow-lg relative overflow-hidden h-[240px] cursor-pointer">
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent z-10" />
           <img src={item.url || 'https://images.unsplash.com/photo-1591857177580-dc82b9ac4e1e?auto=format&fit=crop&w=400&q=80'} alt="plant" className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-500" />
           
-          <button onClick={() => handleDelete(item.id)} className="absolute top-4 right-4 p-2 bg-black/40 backdrop-blur-md text-white/50 hover:text-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-all z-20"><Trash2 size={14} /></button>
+          <button onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }} className="absolute top-4 right-4 p-2 bg-black/40 backdrop-blur-md text-white/50 hover:text-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-all z-20"><Trash2 size={14} /></button>
           
           <div className="mt-auto relative z-20 p-4">
             <h4 className="font-black text-white text-sm truncate uppercase tracking-tight drop-shadow-md mb-2">{itemName}</h4>
@@ -246,7 +284,7 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
                   <span className="text-[10px] font-black text-white">{item.confidence_score}%</span>
                 </div>
                 {item.treatment_sequence_id && !item.analysis_result.includes('Healthy') && (
-                  <button onClick={() => handleRunTreatment(item.treatment_sequence_id)} className="mt-2 w-full bg-blue-500/90 hover:bg-blue-400 text-white py-2 rounded-lg font-black text-[9px] uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-1">
+                  <button onClick={(e) => { e.stopPropagation(); handleRunTreatment(item.treatment_sequence_id); }} className="mt-2 w-full bg-blue-500/90 hover:bg-blue-400 text-white py-2 rounded-lg font-black text-[9px] uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-1">
                     💊 Tedaviyi Uygula
                   </button>
                 )}
@@ -297,9 +335,46 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
           </div>
           <div className="flex items-center gap-4">
             {!loading && endpoint === '/api/sequences' && (
-              <button onClick={() => setIsAdding(true)} className="bg-emerald-500 text-white px-8 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-emerald-600 transition shadow-lg shadow-emerald-500/30">
-                <Plus size={20} /> {t.addSequence || 'Yeni Ekle'}
-              </button>
+              <>
+                {isSelectionMode ? (
+                  <>
+                    <div className="flex items-center gap-2 mr-2 bg-slate-50 px-4 py-3.5 rounded-2xl border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => {
+                      if (selectedIds.length === data.length && data.length > 0) {
+                        setSelectedIds([]);
+                      } else {
+                        setSelectedIds(data.map(item => item.id));
+                      }
+                    }}>
+                      <input 
+                        type="checkbox" 
+                        checked={data.length > 0 && selectedIds.length === data.length}
+                        readOnly
+                        className="w-5 h-5 rounded border-slate-300 text-emerald-500 focus:ring-emerald-500 pointer-events-none"
+                      />
+                      <span className="text-sm font-black text-slate-600 select-none">TÜMÜNÜ SEÇ</span>
+                    </div>
+                    {selectedIds.length > 0 && (
+                      <button onClick={handleBulkDelete} disabled={isSubmitting} className="bg-red-500 text-white px-6 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-red-600 transition shadow-lg shadow-red-500/30">
+                        <Trash2 size={20} /> ({selectedIds.length}) SİL
+                      </button>
+                    )}
+                    <button onClick={() => { setIsSelectionMode(false); setSelectedIds([]); }} className="bg-slate-100 text-slate-600 px-6 py-3.5 rounded-2xl font-black text-sm hover:bg-slate-200 transition">
+                      İPTAL
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {data.length > 0 && (
+                      <button onClick={() => setIsSelectionMode(true)} className="bg-blue-50 text-blue-600 px-6 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-blue-100 transition shadow-sm border border-blue-100">
+                        Çoklu Seçim
+                      </button>
+                    )}
+                    <button onClick={() => setIsAdding(true)} className="bg-emerald-500 text-white px-8 py-3.5 rounded-2xl font-black text-sm flex items-center gap-2 hover:bg-emerald-600 transition shadow-lg shadow-emerald-500/30">
+                      <Plus size={20} /> {t.addSequence || 'Yeni Ekle'}
+                    </button>
+                  </>
+                )}
+              </>
             )}
             <button 
               onClick={(e) => { e.stopPropagation(); onClose(); }} 
@@ -363,6 +438,27 @@ export default function GenericResourceModal({ isOpen, onClose, title, endpoint,
               <SequenceEditor sequence={editingItem} onSave={handleUpdateSequence} onCancel={() => setEditingItem(null)} onRun={handleRunSequence} isSaving={isSubmitting} token={token} />
             </div>
             <button onClick={() => setEditingItem(null)} className="absolute top-8 right-8 p-3 hover:bg-white rounded-2xl shadow-sm z-[130] transition-transform hover:scale-110"><X size={24} /></button>
+          </div>
+        )}
+
+        {selectedImage && endpoint === '/api/images' && (
+          <div className="absolute inset-0 z-[200] flex items-center justify-center p-4 sm:p-10 animate-in zoom-in-95 duration-300" onClick={() => setSelectedImage(null)}>
+            <div className="absolute inset-0 bg-slate-900/90 backdrop-blur-md" />
+            <div className="relative max-w-5xl w-full h-full flex flex-col items-center justify-center" onClick={(e) => e.stopPropagation()}>
+              <img src={selectedImage.url} alt={selectedImage.name} className="max-h-[75vh] w-auto object-contain rounded-[40px] shadow-2xl border-4 border-white/10" />
+              <div className="mt-8 bg-black/50 backdrop-blur-xl px-10 py-5 rounded-[32px] border border-white/10 flex flex-col items-center gap-3 shadow-xl">
+                <h3 className="text-2xl font-black text-white uppercase tracking-wider">{selectedImage.name}</h3>
+                {selectedImage.analysis_result && (
+                  <div className="flex items-center gap-6 mt-1">
+                    <span className={`px-5 py-1.5 rounded-xl text-sm font-black uppercase tracking-widest ${selectedImage.analysis_result.includes('Healthy') ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                      {selectedImage.analysis_result.replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-white/60 font-black text-sm uppercase tracking-widest">GÜVEN: %{selectedImage.confidence_score}</span>
+                  </div>
+                )}
+              </div>
+              <button onClick={() => setSelectedImage(null)} className="absolute top-4 right-4 sm:top-10 sm:right-10 p-4 text-white/50 hover:text-white bg-black/40 hover:bg-black/60 rounded-3xl transition-all backdrop-blur-md shadow-lg"><X size={32} /></button>
+            </div>
           </div>
         )}
 

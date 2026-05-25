@@ -291,24 +291,34 @@ function PointItem({ p, baseZ, onSelectPoint, showPlantSpread, showWeedSpread, s
 
   if (isPlant) {
     const emoji = getPlantEmoji(p.openfarm_slug);
+    const isInfected = p.plant_stage === 'infected';
+    const primaryColor = isInfected ? "#ef4444" : "#10b981"; // Kırmızı (infected) veya Yeşil
+    const secondaryColor = isInfected ? "#dc2626" : "#22c55e"; // Koyu Kırmızı veya Koyu Yeşil
+    
     if (is2D) {
       return (
         <group key={p.id} position={[x, y, 5]} {...eventHandlers} scale={scale}>
           {/* Subtle Shadow/Glow */}
           <mesh>
             <circleGeometry args={[visualRadius + 3, 32]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={0.1} />
+            <meshBasicMaterial color={primaryColor} transparent opacity={0.1} />
           </mesh>
           <mesh rotation={[0, 0, 0]}>
             <circleGeometry args={[visualRadius, 32]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={showPlantSpread ? 0.2 : 0.05} />
+            <meshBasicMaterial color={primaryColor} transparent opacity={showPlantSpread ? 0.2 : 0.05} />
           </mesh>
           <mesh rotation={[0, 0, 0]}>
             <ringGeometry args={[visualRadius - 2, visualRadius, 32]} />
-            <meshBasicMaterial color="#10b981" transparent opacity={showPlantSpread ? 0.5 : 0.2} />
+            <meshBasicMaterial color={primaryColor} transparent opacity={showPlantSpread ? 0.5 : 0.2} />
           </mesh>
+          {isInfected && (
+            <mesh rotation={[0, 0, 0]}>
+              <ringGeometry args={[visualRadius + 4, visualRadius + 6, 32]} />
+              <meshBasicMaterial color="#ef4444" transparent opacity={0.8} />
+            </mesh>
+          )}
           <Html center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-            <div className="w-8 h-8 rounded-full bg-emerald-950/90 border-2 border-emerald-500 flex items-center justify-center text-sm shadow-2xl transition-transform">
+            <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm shadow-2xl transition-transform ${isInfected ? 'bg-red-950/90 border-red-500 animate-pulse' : 'bg-emerald-950/90 border-emerald-500'}`}>
               {emoji}
             </div>
           </Html>
@@ -325,17 +335,25 @@ function PointItem({ p, baseZ, onSelectPoint, showPlantSpread, showWeedSpread, s
         {showPlantSpread && (
           <mesh position={[0, 0, visualRadius / 2]} rotation={[Math.PI / 2, 0, 0]}>
             <sphereGeometry args={[visualRadius, 32, 32]} />
-            <meshStandardMaterial color="#10b981" transparent opacity={0.1} />
-            <meshStandardMaterial color="#10b981" transparent opacity={0.25} wireframe />
+            <meshStandardMaterial color={primaryColor} transparent opacity={0.1} />
+            <meshStandardMaterial color={primaryColor} transparent opacity={0.25} wireframe />
           </mesh>
         )}
 
         <mesh position={[0, 0, Math.max(5, r / 4)]}>
           <sphereGeometry args={[Math.max(4, r / 4), 16, 16]} />
-          <meshStandardMaterial color="#22c55e" />
+          <meshStandardMaterial color={secondaryColor} />
         </mesh>
+        
+        {isInfected && (
+          <mesh position={[0, 0, Math.max(5, r / 4)]}>
+            <sphereGeometry args={[Math.max(8, r / 3), 16, 16]} />
+            <meshStandardMaterial color="#ef4444" transparent opacity={0.4} wireframe />
+          </mesh>
+        )}
+        
         <Html center position={[0, 0, Math.max(15, r / 2 + 10)]} zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="w-8 h-8 rounded-full bg-emerald-950/90 border-2 border-emerald-500 flex items-center justify-center text-sm shadow-xl" title={p.openfarm_slug}>
+          <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-sm shadow-xl ${isInfected ? 'bg-red-950/90 border-red-500 animate-pulse' : 'bg-emerald-950/90 border-emerald-500'}`} title={p.openfarm_slug}>
             {emoji}
           </div>
         </Html>
@@ -1098,6 +1116,35 @@ export default function AgroEduVisualizer({ coords, waterActive = false, token, 
                 </div>
               </div>
             </div>
+
+            {/* LATEST IMAGE & TREATMENT PANEL */}
+            {selectedPoint.latest_image_url && (
+              <div className={`p-4 rounded-xl border flex flex-col gap-3 ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>
+                <label className="block text-[9px] font-black text-green-600/50 uppercase tracking-widest">Son Tarama (YOLO Vision)</label>
+                <div className="w-full h-36 rounded-lg overflow-hidden border relative group">
+                  <img src={selectedPoint.latest_image_url} alt="Plant Scan" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                  {selectedPoint.plant_stage === 'infected' && (
+                    <div className="absolute top-2 right-2 px-2 py-1 bg-red-500 text-white text-[9px] font-black rounded-md shadow-lg animate-pulse">
+                      HASTALIK TESPİTİ
+                    </div>
+                  )}
+                </div>
+                {selectedPoint.treatment_sequence_id && selectedPoint.plant_stage === 'infected' && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await axios.post(`/control/execute_sequence/${selectedPoint.treatment_sequence_id}`, {}, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+                        alert('AI Tedavi reçetesi robota gönderildi! 🚀');
+                      } catch (err) { alert(`Hata: ${err.message}`); }
+                    }}
+                    className="w-full py-2.5 bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-400 hover:to-rose-500 text-white text-xs font-black rounded-lg shadow-[0_0_15px_rgba(239,68,68,0.3)] transition-all flex justify-center items-center gap-2 mt-1"
+                  >
+                    <span>🚑</span>
+                    AI TEDAVİYİ UYGULA
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* COORDINATES PANEL - FIXED SYMMETRY */}
             <div className={`p-4 rounded-xl border flex flex-col gap-4 ${isDarkMode ? 'bg-slate-800/50 border-slate-700/50' : 'bg-white/60 border-white/80 shadow-sm'}`}>

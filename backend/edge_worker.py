@@ -6,6 +6,8 @@ import json
 import os
 import requests
 import random
+import sys
+from app.core.database import get_db_connection
 from app.services.ai_vision import vision_detector
 from app.services.ai_cognition import cognition_agent
 
@@ -71,13 +73,22 @@ def get_green_percentage(image_path):
     return (green_pixels / total_pixels) * 100
 
 def analyze_with_yolo(img_path, plant_name=None):
-    """Gerçek YOLO modeli ile analiz yapar."""
+    """Gerçek YOLO modeli ile analiz yapar ve çizimli (annotated) resmi kaydeder."""
     model = get_model_for_plant(plant_name)
     if not model:
-        return {"analysis_result": "Unknown", "confidence_score": 0.0}
+        return {"analysis_result": "Unknown", "confidence_score": 0.0, "annotated_url": None}
     
     # YOLO sınıflandırma veya tespit modelini çalıştır
     results = model(img_path)
+    
+    annotated_url = None
+    if len(results) > 0:
+        annotated_img = results[0].plot()
+        random_id = random.randint(1000, 9999)
+        filename = f"annotated_{random_id}.jpg"
+        save_path = os.path.join("captured_images", filename)
+        cv2.imwrite(save_path, annotated_img)
+        annotated_url = f"http://localhost:8000/static/images/{filename}"
     
     # Sınıflandırma (Classification) modeli kullanılıyorsa:
     if hasattr(results[0], 'probs') and getattr(results[0], 'probs', None) is not None:
@@ -85,7 +96,7 @@ def analyze_with_yolo(img_path, plant_name=None):
         top1_index = probs.top1
         top1_conf = probs.top1conf.item() * 100
         class_name = results[0].names[top1_index]
-        return {"analysis_result": class_name, "confidence_score": round(top1_conf, 1)}
+        return {"analysis_result": class_name, "confidence_score": round(top1_conf, 1), "annotated_url": annotated_url}
     
     # Tespit (Detection) modeli kullanılıyorsa:
     if hasattr(results[0], 'boxes') and getattr(results[0], 'boxes', None) is not None and len(results[0].boxes) > 0:
@@ -93,9 +104,9 @@ def analyze_with_yolo(img_path, plant_name=None):
         box = results[0].boxes[0]
         conf = box.conf.item() * 100
         class_name = results[0].names[int(box.cls.item())]
-        return {"analysis_result": class_name, "confidence_score": round(conf, 1)}
+        return {"analysis_result": class_name, "confidence_score": round(conf, 1), "annotated_url": annotated_url}
         
-    return {"analysis_result": "No_Detection", "confidence_score": 0.0}
+    return {"analysis_result": "No_Detection", "confidence_score": 0.0, "annotated_url": annotated_url}
 
 def run_edge_loop():
     print("🚜 [EDGE WORKER] Gerçek Donanım Döngüsü Başladı!")
@@ -103,8 +114,7 @@ def run_edge_loop():
     print("-------------------------------------------------")
     
     # Veritabanından gerçek bitki noktalarını al (Simülasyon için)
-    db_path = 'app/../agrobot.db'
-    conn = sqlite3.connect(db_path)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute("SELECT * FROM points WHERE device_id = 1")
     plants = c.fetchall()
@@ -160,7 +170,6 @@ def run_edge_loop():
                 print(f"🧠 [Edge Vision (LLM)] Teşhis: {vision_result['analysis_result']} (Güven: {vision_result['confidence_score']}%)")
             
             treatment_seq_id = None
-            
             is_healthy = "Healthy" in vision_result["analysis_result"] or vision_result["analysis_result"] == "No_Detection"
             
             if not is_healthy:
@@ -175,12 +184,30 @@ def run_edge_loop():
                 )
                 treatment_seq_id = c.lastrowid
                 print(f"✅ [Edge Cognition] Reçete oluşturuldu ve buluta gönderildi (ID: {treatment_seq_id})")
+
+            # Bitkinin adını ve sağlık durumunu Digital Twin (veritabanı) üzerinde güncelle
+            plant_x = float(pt['x'] if isinstance(pt['x'], (int, float)) else 0.0)
+            plant_y = float(pt['y'] if isinstance(pt['y'], (int, float)) else 0.0)
+            
+            # YOLO sınıf ismini temizle (örneğin 'sugarbeets - v1 ...' -> 'Sugarbeets')
+            detected_raw_name = vision_result["analysis_result"]
+            detected_clean_name = detected_raw_name.split('-')[0].strip().capitalize()
+            if detected_clean_name == "No_detection":
+                detected_clean_name = "Unknown"
+                
+            new_stage = 'planted' if is_healthy else 'infected'
+            
+            # annotated_url yoksa dummy_url kullan
+            final_url = vision_result.get("annotated_url") or dummy_url
+            
+            c.execute("UPDATE points SET plant_stage = ?, name = ?, openfarm_slug = ?, latest_image_url = ?, treatment_sequence_id = ? WHERE x = ? AND y = ?", 
+                      (new_stage, detected_clean_name, detected_clean_name.lower(), final_url, treatment_seq_id, plant_x, plant_y))
             
             # Fotoğrafı ve Analiz Sonucunu Buluta (DB) Gönder
             img_name = f"Edge_Scan_{vision_result['analysis_result']}_{idx}"
             c.execute(
                 "INSERT INTO images (device_id, name, url, analysis_result, confidence_score, treatment_sequence_id) VALUES (?, ?, ?, ?, ?, ?)",
-                (device_id, img_name, dummy_url, vision_result["analysis_result"], vision_result["confidence_score"], treatment_seq_id)
+                (device_id, img_name, final_url, vision_result["analysis_result"], vision_result["confidence_score"], treatment_seq_id)
             )
             print("☁️ Veriler bulut sunucusuna senkronize edildi.")
             

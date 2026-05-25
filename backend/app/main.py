@@ -3,7 +3,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
 
+from fastapi.staticfiles import StaticFiles
+import os
+
 app = FastAPI(title="AgroEdu Bridge Modular")
+
+# Bounding box resimlerini tutacak klasör (varsa oluştur)
+os.makedirs("captured_images", exist_ok=True)
+app.mount("/static/images", StaticFiles(directory="captured_images"), name="images")
 
 # Kökenleri (Origins) açıkça tanımlayalım
 origins = [

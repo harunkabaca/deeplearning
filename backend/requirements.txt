@@ -6,3 +6,5 @@ PyJWT
 psycopg2-binary
 ultralytics
 opencv-python-headless
+google-generativeai
+python-dotenv

@@ -248,7 +248,18 @@ def stop_robot(device_id: int = Depends(get_current_device_id)):
 @router.post("/control/unlock")
 def unlock_robot(device_id: int = Depends(get_current_device_id)):
     agroedu_manager.emergency_unlock(device_id)
-    return {"status": "unlocked"}
+    return {"status": "emergency_unlock_triggered"}
+
+import subprocess
+
+@router.post("/api/scan/start")
+def start_autonomous_scan():
+    try:
+        # Run edge_worker.py in the background
+        subprocess.Popen(["python", "edge_worker.py"], cwd="/app")
+        return {"status": "success", "message": "Otonom tarama başlatıldı (Edge Worker)"}
+    except Exception as e:
+        raise HTTPException(500, str(e))
 
 @router.post("/control/pin")
 def control_pin(pin: int, value: int, device_id: int = Depends(get_current_device_id)):
@@ -274,11 +285,60 @@ def find_home(axis: str = 'all', device_id: int = Depends(get_current_device_id)
 def test_backend():
     return {"status": "backend_is_running"}
 
+from fastapi import BackgroundTasks
+import time
+import json
+
+def simulate_sequence_execution(sequence_id: int, device_id: int):
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("SELECT body FROM sequences WHERE id = ?", (sequence_id,))
+    seq = c.fetchone()
+    if not seq or not seq['body']:
+        conn.close()
+        return
+        
+    try:
+        body = json.loads(seq['body'])
+        if isinstance(body, str):
+            body = json.loads(body) # Double encoded sometimes
+    except:
+        body = []
+        
+    print(f"🤖 [SİMÜLASYON] Sequence {sequence_id} başlatıldı. Adım sayısı: {len(body)}")
+    for step in body:
+        if step.get('kind') == 'move_absolute':
+            args = step.get('args', {})
+            # LLM outputs might differ, handle both formats
+            if 'location' in args:
+                x = args['location'].get('args', {}).get('x', 0)
+                y = args['location'].get('args', {}).get('y', 0)
+                z = args['location'].get('args', {}).get('z', 0)
+            else:
+                x = args.get('x', 0)
+                y = args.get('y', 0)
+                z = args.get('z', 0)
+                
+            print(f"   📍 Gidiliyor -> X:{x} Y:{y} Z:{z}")
+            # Robotu hareket ettir (Arayüzde canlı görünür)
+            if device_id not in agroedu_manager.states:
+                agroedu_manager.states[device_id] = {}
+            agroedu_manager.states[device_id].update({"x": x, "y": y, "z": z, "status": "Çalışıyor"})
+            
+            # Hastalıklı bitkiyi iyileştir (Weeder simülasyonu)
+            c.execute("UPDATE points SET plant_stage = 'planted' WHERE x = ? AND y = ?", (float(x), float(y)))
+            conn.commit()
+            
+            time.sleep(2) # 2 saniye bekle
+    print(f"🏁 [SİMÜLASYON] Sequence {sequence_id} tamamlandı.")
+    conn.close()
+
 @router.post('/control/execute_sequence/{sequence_id}')
-def execute_sequence(sequence_id: int, device_id: int = Depends(get_current_device_id)):
+def execute_sequence(sequence_id: int, background_tasks: BackgroundTasks, device_id: int = Depends(get_current_device_id)):
     try:
         print(f"🚀 Backend: Sekans çalıştırma isteği alındı: {sequence_id} (Cihaz: {device_id})")
         agroedu_manager.execute_sequence(device_id, sequence_id)
+        background_tasks.add_task(simulate_sequence_execution, sequence_id, device_id)
         return {'status': 'sequence_executed', 'sequence_id': sequence_id}
     except Exception as e:
         print(f"❌ Backend Hatası: {str(e)}")
@@ -305,7 +365,9 @@ def get_points(device_id: int = Depends(get_current_device_id)):
                 "radius": r["radius"],
                 "depth": r["depth"],
                 "openfarm_slug": r["openfarm_slug"],
-                "plant_stage": r["plant_stage"]
+                "plant_stage": r["plant_stage"],
+                "latest_image_url": r["latest_image_url"] if "latest_image_url" in r.keys() else None,
+                "treatment_sequence_id": r["treatment_sequence_id"] if "treatment_sequence_id" in r.keys() else None
             })
         return points_list
     except Exception as e:

@@ -297,12 +297,8 @@ function App() {
                <button 
                   onClick={async () => {
                      try {
-                        const res = await axios.post(`${API_BASE}/api/patrol/start`, {}, { headers: { Authorization: `Bearer ${jwtToken}` } });
-                        if(res.data.status === 'success') {
-                           alert('Otonom Tarama Tamamlandı! Fotoğraflar sekmesini kontrol edin. 🚜📸');
-                        } else {
-                           alert(`Hata: ${res.data.message}`);
-                        }
+                        alert('Otonom Tarama başlatılıyor... Lütfen bekleyin ve robotun hareketini izleyin! 🚜📸');
+                        await axios.post(`${API_BASE}/api/scan/start`, {}, { headers: { Authorization: `Bearer ${jwtToken}` } });
                      } catch (err) { alert(`Hata: ${err.message}`); }
                   }} 
                   className="px-6 py-3 bg-blue-600 text-white rounded-2xl font-black text-sm hover:bg-blue-500 hover:-translate-y-0.5 active:scale-95 transition-all shadow-[0_10px_20px_-5px_rgba(37,99,235,0.5)] flex items-center gap-2"

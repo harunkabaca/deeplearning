@@ -321,6 +321,17 @@ def init_db():
             except Exception:
                 pass
 
+        try:
+            print("🛠️ [DB GÖÇÜ] points tablosuna latest_image_url ve treatment_sequence_id ekleniyor...")
+            cursor.execute("ALTER TABLE points ADD COLUMN latest_image_url TEXT")
+            cursor.execute("ALTER TABLE points ADD COLUMN treatment_sequence_id INTEGER REFERENCES sequences(id) ON DELETE SET NULL")
+            conn.commit()
+        except Exception as e:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+
     conn.commit()
     conn.close()
     print("[DB] Tablolar basariyla olusturuldu.")
