@@ -4,8 +4,8 @@ FROM python:3.13-slim
 # Çalışma dizinini ayarla
 WORKDIR /app
 
-# Sistem bağımlılıklarını kur (SSL için gerekli)
-RUN apt-get update && apt-get install -y libssl-dev gcc
+# Sistem bağımlılıklarını kur (SSL ve OpenCV için gerekli kütüphaneler)
+RUN apt-get update && apt-get install -y libssl-dev gcc libgl1 libglib2.0-0 libxcb1
 
 # Kütüphane listesini kopyala ve kur
 COPY requirements.txt .

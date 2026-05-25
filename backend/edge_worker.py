@@ -9,20 +9,49 @@ import random
 from app.services.ai_vision import vision_detector
 from app.services.ai_cognition import cognition_agent
 
-USE_REAL_MODEL = False
-MODEL_PATH = "ml_models/best.pt"
+USE_REAL_MODEL = True
 
-# Gerçek modeli sadece kullanacaksak yükleyelim
-yolo_model = None
-if USE_REAL_MODEL:
+# Dinamik yükleme için önbellek sözlüğü
+loaded_models = {}
+
+def get_model_for_plant(plant_name):
+    """Verilen bitki ismine göre ilgili modeli dinamik olarak RAM'e yükler veya önbellekten getirir."""
+    if not USE_REAL_MODEL:
+        return None
+        
+    if not plant_name:
+        plant_name = "default"
+        
+    safe_name = str(plant_name).lower().replace(" ", "_")
+    model_path = f"ml_models/{safe_name}.pt"
+    
+    # Model zaten RAM'de yüklüyse tekrar yükleme
+    if safe_name in loaded_models:
+        return loaded_models[safe_name]
+        
     try:
         from ultralytics import YOLO
-        yolo_model = YOLO(MODEL_PATH)
-        print(f"✅ Gerçek YOLO modeli yüklendi: {MODEL_PATH}")
+        if os.path.exists(model_path):
+            print(f"🧠 [AKILLI RAM] {plant_name} için özel model yükleniyor: {model_path}")
+            model = YOLO(model_path)
+            loaded_models.clear() # Sadece o anki modeli RAM'de tut (RAM Tasarrufu)
+            loaded_models[safe_name] = model
+            return model
+        else:
+            # İlgili bitki modeli yoksa genel (fallback) model olarak best.pt kullan
+            fallback_path = "ml_models/best.pt"
+            if os.path.exists(fallback_path):
+                print(f"⚠️ {model_path} bulunamadı. Genel (Fallback) model yükleniyor: {fallback_path}")
+                model = YOLO(fallback_path)
+                loaded_models.clear()
+                loaded_models[safe_name] = model
+                return model
+            else:
+                print(f"❌ {fallback_path} de bulunamadı! Model klasörünü kontrol edin.")
+                return None
     except Exception as e:
-        print(f"⚠️ Gerçek model yüklenemedi: {e}")
-        print("💡 Lütfen ultralytics kütüphanesini kurun ve best.pt dosyasını ml_models klasörüne ekleyin.")
-        USE_REAL_MODEL = False
+        print(f"⚠️ Model yüklenirken hata: {e}")
+        return None
 
 def get_green_percentage(image_path):
     """OpenCV ile yeşil piksel yoğunluğunu hesaplar."""
@@ -41,13 +70,14 @@ def get_green_percentage(image_path):
     total_pixels = img.shape[0] * img.shape[1]
     return (green_pixels / total_pixels) * 100
 
-def analyze_with_yolo(img_path):
+def analyze_with_yolo(img_path, plant_name=None):
     """Gerçek YOLO modeli ile analiz yapar."""
-    if not yolo_model:
+    model = get_model_for_plant(plant_name)
+    if not model:
         return {"analysis_result": "Unknown", "confidence_score": 0.0}
     
     # YOLO sınıflandırma veya tespit modelini çalıştır
-    results = yolo_model(img_path)
+    results = model(img_path)
     
     # Sınıflandırma (Classification) modeli kullanılıyorsa:
     if hasattr(results[0], 'probs') and getattr(results[0], 'probs', None) is not None:
@@ -86,7 +116,7 @@ def run_edge_loop():
     ]
     
     for p in plants:
-        scan_points.append({"x": p[4], "y": p[5], "z": p[6], "is_plant": True})
+        scan_points.append({"x": p[4], "y": p[5], "z": p[6], "is_plant": True, "name": p[3]})
         
     scan_points.append({"x": 500, "y": 500, "z": 0, "is_plant": False})
 
@@ -122,7 +152,8 @@ def run_edge_loop():
             dummy_url = f"https://picsum.photos/seed/edge_{random.randint(1,1000)}/600/400"
             
             if USE_REAL_MODEL:
-                vision_result = analyze_with_yolo(img_path)
+                plant_name = pt.get('name', 'Unknown')
+                vision_result = analyze_with_yolo(img_path, plant_name)
                 print(f"🧠 [Edge Vision (YOLO)] Teşhis: {vision_result['analysis_result']} (Güven: {vision_result['confidence_score']}%)")
             else:
                 vision_result = vision_detector.analyze_image(999, dummy_url)
